@@ -1,1 +1,64 @@
+{
+box-sizing: border-box;
+-webkit-tap-highlight-color: transparent;
+user-select: none;
+}
 
+html, body {
+margin: 0;
+padding: 0;
+width: 100%;
+height: 100%;
+overflow: hidden;
+background: #06080d;
+color: #f8fafc;
+font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* Conteneur principal centré format portrait sur desktop, plein écran sur mobile */
+#app-shell {
+width: 100%;
+max-width: 540px;
+height: 100dvh;
+min-height: 100dvh;
+margin: 0 auto;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: space-between;
+padding-top: env(safe-area-inset-top, 0px);
+padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+background: radial-gradient(circle at 50% 45%, #121826 0%, #070a10 65%, #040508 100%);
+border-left: 1px solid rgba(148, 163, 184, 0.12);
+border-right: 1px solid rgba(148, 163, 184, 0.12);
+overflow: hidden;
+}
+
+/* Boutons tactiles stylisés */
+.hud-btn {
+transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.hud-btn:active:not(:disabled) {
+transform: scale(0.96);
+}
+
+.hud-btn:disabled {
+opacity: 0.36;
+cursor: not-allowed;
+filter: grayscale(0.75);
+}
+
+@keyframes pulseGlow {
+0%, 100% { box-shadow: 0 0 12px rgba(250, 204, 21, 0.3); }
+50% { box-shadow: 0 0 24px rgba(250, 204, 21, 0.65); }
+}
+
+.btn-primary-glow {
+animation: pulseGlow 2.4s ease-in-out infinite;
+}
+
+.badge-epee { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+.badge-bouclier { background: rgba(34, 211, 238, 0.18); color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.4); }
+.badge-controle { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.42); }
+.badge-mobilite { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.4); }
