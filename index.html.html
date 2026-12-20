@@ -1,0 +1,2364 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ordaly — V1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #06080d;
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Conteneur principal centré format portrait sur desktop, plein écran sur mobile */
+    #app-shell {
+      width: 100%;
+      max-width: 540px;
+      height: 100dvh;
+      min-height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+      background: radial-gradient(circle at 50% 45%, #121826 0%, #070a10 65%, #040508 100%);
+      border-left: 1px solid rgba(148, 163, 184, 0.12);
+      border-right: 1px solid rgba(148, 163, 184, 0.12);
+      overflow: hidden;
+    }
+
+    #arena-wrapper {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 8px;
+    }
+
+    #game-canvas {
+      display: block;
+      background: #12100e;
+      border-radius: 16px;
+      border: 1px solid rgba(217, 179, 108, 0.24);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), inset 0 0 48px rgba(217, 179, 108, 0.06);
+      touch-action: none;
+      cursor: crosshair;
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    /* Gemmes en losange */
+    .gem-diamond {
+      width: 14px;
+      height: 14px;
+      transform: rotate(45deg);
+      border-radius: 2px;
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+    }
+
+    .gem-p1 {
+      background: linear-gradient(135deg, #ffffff 0%, #facc15 55%, #ca8a04 100%);
+      box-shadow: 0 0 10px rgba(250, 204, 21, 0.65);
+      border: 1.5px solid #fef08a;
+    }
+
+    .gem-p2 {
+      background: linear-gradient(135deg, #ffffff 0%, #f87171 50%, #dc2626 100%);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.65);
+      border: 1.5px solid #fecaca;
+    }
+
+    .gem-shielded {
+      outline: 2.5px solid #22d3ee;
+      outline-offset: 2px;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.9), 0 0 6px rgba(250, 204, 21, 0.7);
+    }
+
+    .gem-empty {
+      background: rgba(148, 163, 184, 0.12);
+      border: 1px dashed rgba(148, 163, 184, 0.35);
+      box-shadow: none;
+    }
+
+    /* Charges circulaires de compétences */
+    .skill-pip {
+      width: 10px;
+      height: 10px;
+      border-radius: 9999px;
+      transition: all 0.2s ease;
+    }
+
+    .skill-pip-ready-p1 {
+      background: #facc15;
+      box-shadow: 0 0 8px rgba(250, 204, 21, 0.75);
+      border: 1px solid #fef9c3;
+    }
+
+    .skill-pip-ready-p2 {
+      background: #ef4444;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.75);
+      border: 1px solid #fecaca;
+    }
+
+    .skill-pip-used {
+      background: rgba(100, 116, 139, 0.18);
+      border: 1.5px solid rgba(148, 163, 184, 0.38);
+      box-shadow: none;
+    }
+
+    /* Boutons tactiles stylisés */
+    .hud-btn {
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .hud-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .hud-btn:disabled {
+      opacity: 0.36;
+      cursor: not-allowed;
+      filter: grayscale(0.75);
+    }
+
+    .hud-panel {
+      width: 100%;
+      max-width: 540px;
+      background: rgba(11, 14, 20, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(250, 204, 21, 0.3); }
+      50% { box-shadow: 0 0 24px rgba(250, 204, 21, 0.65); }
+    }
+
+    .btn-primary-glow {
+      animation: pulseGlow 2.4s ease-in-out infinite;
+    }
+
+    .badge-epee { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .badge-bouclier { background: rgba(34, 211, 238, 0.18); color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.4); }
+    .badge-controle { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.42); }
+    .badge-mobilite { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.4); }
+  </style>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- ==================== BANDEAU HAUT (HUD) ==================== -->
+    <header class="hud-panel border-b border-slate-800/80 px-2.5 py-2 z-20 flex flex-col gap-1.5 rounded-b-xl">
+      <div class="flex items-center justify-between gap-2">
+        <!-- Carte P1 -->
+        <div id="card-p1" class="flex-1 flex items-center gap-2 bg-slate-900/80 border border-amber-400/40 rounded-xl px-2.5 py-1.5 min-w-0">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-br from-white to-amber-400 border-2 border-amber-200 flex items-center justify-center text-slate-950 font-black text-xs shrink-0 shadow-[0_0_12px_rgba(250,204,21,0.4)]" id="p1-avatar">
+            P1
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[11px] font-bold text-amber-100 truncate" id="p1-class-name">Magicien</span>
+              <span class="text-[9px] font-bold px-1 rounded bg-amber-400/20 text-amber-300" id="p1-status-badge" style="display:none;">CAGE</span>
+            </div>
+            <div class="flex items-center justify-between mt-1">
+              <div class="flex items-center gap-2" id="p1-gems"></div>
+              <div class="flex items-center gap-1" id="p1-pips" title="Compétences restantes"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Indicateur Tour Central -->
+        <div class="flex flex-col items-center justify-center px-1 shrink-0 min-w-[54px]">
+          <span class="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Tour</span>
+          <span class="text-sm font-black text-white leading-none" id="turn-counter">1</span>
+          <span class="text-[9px] font-bold mt-0.5 px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30" id="active-turn-pill">P1</span>
+        </div>
+
+        <!-- Carte P2 -->
+        <div id="card-p2" class="flex-1 flex flex-row-reverse items-center gap-2 bg-slate-900/80 border border-red-500/35 rounded-xl px-2.5 py-1.5 min-w-0">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-br from-white to-red-500 border-2 border-red-200 flex items-center justify-center text-slate-950 font-black text-xs shrink-0 shadow-[0_0_12px_rgba(239,68,68,0.4)]" id="p2-avatar">
+            IA
+          </div>
+          <div class="min-w-0 flex-1 text-right">
+            <div class="flex flex-row-reverse items-center justify-between gap-1">
+              <span class="text-[11px] font-bold text-red-100 truncate" id="p2-class-name">Assassin</span>
+              <span class="text-[9px] font-bold px-1 rounded bg-purple-500/25 text-purple-300" id="p2-status-badge" style="display:none;">CAGE</span>
+            </div>
+            <div class="flex flex-row-reverse items-center justify-between mt-1">
+              <div class="flex items-center gap-2" id="p2-gems"></div>
+              <div class="flex items-center gap-1" id="p2-pips" title="Compétences restantes"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Journal d'action discret (1 ligne) -->
+      <div class="flex items-center justify-between gap-2 bg-slate-950/70 border border-slate-800/80 rounded-lg px-2.5 py-1">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-400 shrink-0" id="phase-label">DÉPLACEMENT</span>
+        <span class="text-[11px] text-slate-300 truncate flex-1 text-right" id="action-log">Glissez depuis votre jeton pour vous déplacer.</span>
+      </div>
+    </header>
+
+    <!-- ==================== ARÈNE CANVAS 2D ==================== -->
+    <main id="arena-wrapper">
+      <canvas id="game-canvas"></canvas>
+    </main>
+
+    <!-- ==================== BANDEAU BAS ADAPTATIF ==================== -->
+    <footer class="hud-panel border border-slate-800/80 px-2.5 pt-2.5 pb-3 mb-1 z-20 rounded-2xl shadow-2xl" style="padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));">
+      <!-- Contrôles Phase DÉPLACEMENT -->
+      <div id="hud-move-controls" class="flex items-center gap-2">
+        <button id="btn-mode-walk" class="hud-btn flex-1 py-2.5 px-2 rounded-xl border text-xs font-bold flex flex-col items-center justify-center bg-amber-400/20 border-amber-400 text-amber-200">
+          <span>MARCHE</span>
+          <span class="text-[10px] font-medium text-amber-100/80">D1 • Attaque OK</span>
+        </button>
+        <button id="btn-mode-run" class="hud-btn flex-1 py-2.5 px-2 rounded-xl border text-xs font-bold flex flex-col items-center justify-center bg-slate-900 border-slate-700 text-slate-300">
+          <span>COURSE</span>
+          <span class="text-[10px] font-medium text-slate-400">D2 • Bloque [Épée]</span>
+        </button>
+        <button id="btn-confirm-move" class="hud-btn flex-[1.15] py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-xs tracking-wide shadow-lg border border-amber-200/80">
+          VALIDER
+        </button>
+      </div>
+
+      <!-- Contrôles Phase ACTION -->
+      <div id="hud-action-controls" class="hidden flex-col gap-2">
+        <div class="grid grid-cols-4 gap-1.5" id="action-skills-grid">
+          <!-- Généré dynamiquement selon la classe du joueur -->
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-confirm-action" class="hud-btn flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 font-black text-xs tracking-wide shadow-lg border border-cyan-200/80" disabled>
+            ATTAQUER / UTILISER
+          </button>
+          <button id="btn-pass-turn" class="hud-btn py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs tracking-wide">
+            PASSER
+          </button>
+        </div>
+      </div>
+
+      <!-- Bandeau d'attente pendant le tour de l'IA -->
+      <div id="hud-ai-wait" class="hidden items-center justify-center gap-2 py-3 text-xs font-semibold text-red-300">
+        <span class="w-2 h-2 rounded-full bg-red-400 animate-ping"></span>
+        <span>L'IA (P2) prépare son action…</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== MODALE DÉMARRAGE ==================== -->
+  <div id="start-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
+    <div class="w-full max-w-md bg-[#0f141e] border border-slate-700/80 rounded-2xl p-5 shadow-2xl flex flex-col gap-4">
+      <div class="text-center">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[10px] font-bold uppercase tracking-widest mb-2">
+          Prototype Tactique 1v1 • V1
+        </div>
+        <h1 class="text-2xl font-black tracking-tight text-white">ORDALY</h1>
+        <p class="text-xs text-slate-400 mt-1">
+          Volez les gemmes de votre rival ou touchez l'Autel central avec 3 gemmes pour l'emporter.
+        </p>
+      </div>
+
+      <!-- Sélecteur de Héros P1 -->
+      <div class="flex flex-col gap-2">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Choisissez votre Héros (P1)</span>
+        <div class="grid grid-cols-2 gap-2">
+          <!-- Magicien -->
+          <button data-select-hero="magicien" class="hero-select-btn hud-btn text-left p-2.5 rounded-xl border-2 border-amber-400 bg-amber-400/10 flex flex-col gap-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-amber-200">Magicien</span>
+              <span class="text-sm">✦</span>
+            </div>
+            <div class="text-[9.5px] text-slate-300 leading-snug">
+              <div><strong class="text-white">ATT base :</strong> D2 (1 dégât)</div>
+              <div class="text-red-300 mt-0.5">• Rayon Noir [Longue portée] D3</div>
+              <div class="text-purple-300">• Cage obscure [Contrôle] D2</div>
+              <div class="text-cyan-300">• Concentration [Bouclier]</div>
+            </div>
+          </button>
+
+          <!-- Assassin -->
+          <button data-select-hero="assassin" class="hero-select-btn hud-btn text-left p-2.5 rounded-xl border-2 border-slate-700 bg-slate-900/70 flex flex-col gap-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-slate-100">Assassin</span>
+              <span class="text-sm">⚔</span>
+            </div>
+            <div class="text-[9.5px] text-slate-300 leading-snug">
+              <div><strong class="text-white">ATT base :</strong> D1 (1 dégât)</div>
+              <div class="text-red-300 mt-0.5">• Double Dagues [Corps à corps] D1</div>
+              <div class="text-emerald-300">• Pas du vide [Mobilité] D2</div>
+              <div class="text-cyan-300">• Concentration [Bouclier]</div>
+            </div>
+          </button>
+
+          <!-- Ogre -->
+          <button data-select-hero="ogre" class="hero-select-btn hud-btn text-left p-2.5 rounded-xl border-2 border-slate-700 bg-slate-900/70 flex flex-col gap-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-orange-200">Ogre</span>
+              <span class="text-sm">🪨</span>
+            </div>
+            <div class="text-[9.5px] text-slate-300 leading-snug">
+              <div><strong class="text-white">Départ :</strong> 2 Gemmes + 1 Bouclier</div>
+              <div><strong class="text-white">ATT base :</strong> D1 (M : D1)</div>
+              <div class="text-purple-300 mt-0.5">• Coup de tête [Contrôle] D1</div>
+              <div class="text-cyan-300">• Renforcement [Bouclier]</div>
+              <div class="text-red-300">• Fureur [Épée] (1x/partie)</div>
+            </div>
+          </button>
+
+          <!-- Occultiste -->
+          <button data-select-hero="occultiste" class="hero-select-btn hud-btn text-left p-2.5 rounded-xl border-2 border-slate-700 bg-slate-900/70 flex flex-col gap-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-fuchsia-200">Occultiste</span>
+              <span class="text-sm">🕯</span>
+            </div>
+            <div class="text-[9.5px] text-slate-300 leading-snug">
+              <div><strong class="text-white">ATT base :</strong> D2 (M : D1/D2)</div>
+              <div class="text-red-300 mt-0.5">• Drain de vie [Vol] D2</div>
+              <div class="text-emerald-300">• Transfert [Mobilité] D2</div>
+              <div class="text-cyan-300">• Concentration [Bouclier]</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tirage à pile ou face pour l'initiative -->
+      <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Initiative (Pile ou Face)</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-coin-choice="pile" class="coin-choice-btn hud-btn px-2.5 py-1 rounded-lg border text-[11px] font-bold border-amber-400 bg-amber-400/20 text-amber-200">
+              Pile
+            </button>
+            <button type="button" data-coin-choice="face" class="coin-choice-btn hud-btn px-2.5 py-1 rounded-lg border text-[11px] font-bold border-slate-700 bg-slate-950 text-slate-300">
+              Face
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" id="btn-flip-coin" class="hud-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-cyan-200">
+            Lancer la pièce
+          </button>
+          <span id="coin-result-text" class="text-[11px] font-semibold text-slate-300 text-right">
+            Tirage auto au lancement
+          </span>
+        </div>
+      </div>
+
+      <button id="btn-start-game" class="hud-btn btn-primary-glow w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-sm tracking-wider uppercase shadow-lg border border-amber-200">
+        COMMENCER
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODALE FIN DE PARTIE ==================== -->
+  <div id="end-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/88 backdrop-blur-md p-4">
+    <div class="w-full max-w-sm bg-[#0f141e] border border-slate-700/80 rounded-2xl p-6 shadow-2xl flex flex-col items-center text-center gap-4">
+      <div id="end-icon" class="w-16 h-16 rounded-full flex items-center justify-center text-3xl border-2"></div>
+      <div>
+        <h2 id="end-title" class="text-2xl font-black tracking-tight text-white">VICTOIRE</h2>
+        <p id="end-cause" class="text-sm font-semibold text-amber-300 mt-1">Victoire par l'Autel</p>
+        <p id="end-turns" class="text-xs text-slate-400 mt-1">Terminé en 8 tours</p>
+      </div>
+      <button id="btn-replay" class="hud-btn w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-sm tracking-wider uppercase shadow-lg border border-amber-200">
+        REJOUER
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+       * 1. CONSTANTES DE L'ARÈNE & FICHES HÉROS V1
+       *    (Strictement indépendantes du rendu)
+       * ===================================================================== */
+      const ARENA = {
+        W: 900,
+        H: 1400,
+        // Triangle équilatéral parfait : Autel en haut, P1 et P2 en bas
+        // Côté S = 900 * 0.68 = 612 px, hauteur h = S * sqrt(3) / 2 ≈ 530 px
+        EQUIL_SIDE: 900 * 0.68,
+        EQUIL_P1_X: 900 * 0.5 - (900 * 0.68) / 2,
+        EQUIL_P2_X: 900 * 0.5 + (900 * 0.68) / 2,
+        EQUIL_HERO_Y: 1400 * 0.17 + (900 * 0.68) * Math.sqrt(3) / 2,
+        ALTAR_X: 900 * 0.5,
+        ALTAR_Y: 1400 * 0.17,
+        ALTAR_R: 72,
+        HERO_R: 46,
+        MARGIN: 20,
+        // Tolérance d'arrondi de 2px pour éviter les faux négatifs visuels bord-à-bord
+        RANGE_EPS: 2,
+        // Distances strictement proportionnelles à la largeur W (bord-à-bord)
+        D1: 900 * 0.16, // 144 — mêlée / marche
+        D2: 900 * 0.34, // 306 — distance base / course / Cage obscure
+        D3: 900 * 0.56, // 504 — portée longue
+      };
+
+      const HERO_DEFS = {
+        magicien: {
+          id: 'magicien',
+          name: 'Magicien',
+          glyph: '✦',
+          baseAttack: {
+            id: 'base',
+            name: 'Orbe Arc.',
+            shortLabel: 'ATT Base',
+            category: 'Épée',
+            rangeKey: 'D2',
+            range: ARENA.D2,
+            hits: 1,
+            offensive: true,
+          },
+          skills: [
+            {
+              id: 'rayon_noir',
+              name: 'Rayon Noir',
+              category: 'Longue portée',
+              badgeClass: 'badge-epee',
+              rangeKey: 'D3',
+              range: ARENA.D3,
+              hits: 1,
+              offensive: true,
+              needsTarget: true,
+              desc: 'D3 • Brise 1 bouclier ou vole 1 gemme.',
+            },
+            {
+              id: 'cage_obscure',
+              name: 'Cage obscure',
+              category: 'Contrôle',
+              badgeClass: 'badge-controle',
+              rangeKey: 'D2',
+              range: ARENA.D2,
+              offensive: false,
+              needsTarget: true,
+              desc: 'D2 • Bloque le déplacement adverse.',
+            },
+            {
+              id: 'concentration',
+              name: 'Concentration',
+              category: 'Bouclier',
+              badgeClass: 'badge-bouclier',
+              rangeKey: null,
+              range: 0,
+              offensive: false,
+              needsTarget: false,
+              desc: 'Protège 1 gemme non bouclier.',
+            },
+          ],
+        },
+        assassin: {
+          id: 'assassin',
+          name: 'Assassin',
+          glyph: '⚔',
+          initialShields: 0,
+          baseAttack: {
+            id: 'base',
+            name: 'Dague Rapide',
+            shortLabel: 'ATT Base',
+            category: 'Corps à corps',
+            rangeKey: 'D1',
+            range: ARENA.D1,
+            hits: 1,
+            offensive: true,
+          },
+          skills: [
+            {
+              id: 'double_dagues',
+              name: 'Double Dagues',
+              category: 'Corps à corps',
+              badgeClass: 'badge-epee',
+              rangeKey: 'D1',
+              range: ARENA.D1,
+              hits: 2,
+              offensive: true,
+              needsTarget: true,
+              desc: 'D1 • 2 touches séquentielles.',
+            },
+            {
+              id: 'pas_du_vide',
+              name: 'Pas du vide',
+              category: 'Mobilité',
+              badgeClass: 'badge-mobilite',
+              rangeKey: 'D2',
+              range: ARENA.D2,
+              hits: 0,
+              offensive: false,
+              needsTarget: false,
+              desc: 'D2 • Course gratuite supplémentaire.',
+            },
+            {
+              id: 'concentration',
+              name: 'Concentration',
+              category: 'Bouclier',
+              badgeClass: 'badge-bouclier',
+              rangeKey: null,
+              range: 0,
+              offensive: false,
+              needsTarget: false,
+              desc: 'Protège 1 gemme non bouclier.',
+            },
+          ],
+        },
+        ogre: {
+          id: 'ogre',
+          name: 'Ogre',
+          glyph: '🪨',
+          initialShields: 1,
+          baseAttack: {
+            id: 'base',
+            name: 'Coup de Masse',
+            shortLabel: 'ATT Base',
+            category: 'Corps à corps',
+            rangeKey: 'D1',
+            range: ARENA.D1,
+            hits: 1,
+            offensive: true,
+          },
+          skills: [
+            {
+              id: 'coup_de_tete',
+              name: 'Coup de tête',
+              category: 'Contrôle',
+              badgeClass: 'badge-controle',
+              rangeKey: 'D1',
+              range: ARENA.D1,
+              hits: 1,
+              offensive: true,
+              needsTarget: true,
+              desc: 'D1 • 1 dégât + bloque le déplacement adverse.',
+            },
+            {
+              id: 'renforcement',
+              name: 'Renforcement',
+              category: 'Bouclier',
+              badgeClass: 'badge-bouclier',
+              rangeKey: null,
+              range: 0,
+              offensive: false,
+              needsTarget: false,
+              desc: '+1 bouclier sur une gemme non protégée.',
+            },
+            {
+              id: 'fureur',
+              name: 'Fureur',
+              category: 'Épée',
+              badgeClass: 'badge-epee',
+              rangeKey: 'D1',
+              range: ARENA.D1,
+              hits: 1,
+              offensive: true,
+              needsTarget: true,
+              oncePerGame: true,
+              desc: 'D1 • Détruit 1 gemme ennemie (hors jeu, 1x/partie).',
+            },
+          ],
+        },
+      occultiste: {
+        id: 'occultiste',
+        name: 'Occultiste',
+        glyph: '🕯',
+        initialShields: 0,
+        baseAttack: {
+          id: 'base',
+          name: 'Trait Maudit',
+          shortLabel: 'ATT Base',
+          category: 'Épée',
+          rangeKey: 'D2',
+          range: ARENA.D2,
+          hits: 1,
+          offensive: true,
+        },
+        skills: [
+          {
+            id: 'drain_de_vie',
+            name: 'Drain de vie',
+            category: 'Épée',
+            badgeClass: 'badge-epee',
+            rangeKey: 'D2',
+            range: ARENA.D2,
+            hits: 1,
+            offensive: true,
+            needsTarget: true,
+            desc: 'D2 • Vol de vie / gemme à distance.',
+          },
+          {
+            id: 'transfert',
+            name: 'Transfert',
+            category: 'Mobilité',
+            badgeClass: 'badge-mobilite',
+            rangeKey: 'D2',
+            range: ARENA.D2,
+            offensive: false,
+            needsTarget: true,
+            desc: 'D2 • Échange de place avec l’adversaire.',
+          },
+          {
+            id: 'concentration',
+            name: 'Concentration',
+            category: 'Bouclier',
+            badgeClass: 'badge-bouclier',
+            rangeKey: null,
+            range: 0,
+            offensive: false,
+            needsTarget: false,
+            desc: 'Protège 1 gemme non bouclier.',
+          },
+        ],
+      },
+    };
+
+      /* =====================================================================
+       * 2. MOTEUR DE RÈGLES PUR (État, Géométrie, Résolution, Victoire)
+       * ===================================================================== */
+      const Geometry = {
+        distCenters(x1, y1, x2, y2) {
+          return Math.hypot(x2 - x1, y2 - y1);
+        },
+
+        // Règle stricte bord-à-bord : d = hypot(x2-x1, y2-y1) - (r1 + r2)
+        edgeDist(x1, y1, r1, x2, y2, r2) {
+          return Math.hypot(x2 - x1, y2 - y1) - (r1 + r2);
+        },
+
+        isTouchingAltar(hero) {
+          return this.edgeDist(hero.x, hero.y, hero.r, ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R) <= 0.5;
+        },
+
+        // Borne la destination dans l'arène, à une distance <= maxDist du centre de départ,
+        // et empêche le chevauchement avec l'adversaire.
+        clampDestination(startX, startY, targetX, targetY, maxDist, heroR, otherHero) {
+          let dx = targetX - startX;
+          let dy = targetY - startY;
+          let len = Math.hypot(dx, dy);
+          if (len > maxDist && len > 0) {
+            dx = (dx / len) * maxDist;
+            dy = (dy / len) * maxDist;
+          }
+          let x = startX + dx;
+          let y = startY + dy;
+
+          // Limites de l'arène
+          const minX = ARENA.MARGIN + heroR;
+          const maxX = ARENA.W - ARENA.MARGIN - heroR;
+          const minY = ARENA.MARGIN + heroR;
+          const maxY = ARENA.H - ARENA.MARGIN - heroR;
+          x = Math.max(minX, Math.min(maxX, x));
+          y = Math.max(minY, Math.min(maxY, y));
+
+          // Empêcher le chevauchement avec l'adversaire (distance min = r1 + r2)
+          if (otherHero) {
+            const minSep = heroR + otherHero.r + 1;
+            const ox = x - otherHero.x;
+            const oy = y - otherHero.y;
+            const od = Math.hypot(ox, oy);
+            if (od < minSep) {
+              const nx = od > 0.001 ? ox / od : 0;
+              const ny = od > 0.001 ? oy / od : -1;
+              x = otherHero.x + nx * minSep;
+              y = otherHero.y + ny * minSep;
+              // Re-clamp arène
+              x = Math.max(minX, Math.min(maxX, x));
+              y = Math.max(minY, Math.min(maxY, y));
+            }
+          }
+
+          return { x, y };
+        },
+      };
+
+      const RulesEngine = {
+        createInitialState(p1ClassId, startingPlayer = 'p1', forcedP2ClassId = null) {
+          const pool = ['magicien', 'assassin', 'ogre', 'occultiste'];
+          const p2ClassId =
+            forcedP2ClassId && pool.includes(forcedP2ClassId)
+              ? forcedP2ClassId
+              : pool[Math.floor(Math.random() * pool.length)];
+          const firstPlayer = startingPlayer === 'p2' ? 'p2' : 'p1';
+          const p1Def = HERO_DEFS[p1ClassId];
+          const p2Def = HERO_DEFS[p2ClassId];
+          return {
+            turn: 1,
+            activePlayer: firstPlayer, // 'p1' | 'p2'
+            phase: 'move', // 'move' | 'action' | 'ended'
+            moveMode: 'walk', // 'walk' (D1) | 'run' (D2)
+            ranThisTurn: false,
+            trappedThisTurn: false,
+            baseAttackUsedThisTurn: false,
+            skillUsedThisTurn: false,
+            actionUsed: false,
+            winner: null,
+            winCause: null,
+            lastLog:
+              firstPlayer === 'p1'
+                ? 'Pile ou face gagné ! Glissez depuis votre jeton pour vous déplacer.'
+                : 'IA (P2) remporte le pile ou face et commence…',
+            heroes: {
+              // Triangle équilatéral parfait : d(P1, P2) = d(P1, Autel) = d(P2, Autel)
+              p1: {
+                id: 'p1',
+                classId: p1ClassId,
+                x: ARENA.EQUIL_P1_X,
+                y: ARENA.EQUIL_HERO_Y,
+                r: ARENA.HERO_R,
+                gems: 2,
+                shields: Math.min(2, p1Def.initialShields || 0),
+                skillsReady: [true, true, true],
+                skillsSpentForever: [false, false, false],
+                trapped: false,
+                onAltar: false,
+              },
+              p2: {
+                id: 'p2',
+                classId: p2ClassId,
+                x: ARENA.EQUIL_P2_X,
+                y: ARENA.EQUIL_HERO_Y,
+                r: ARENA.HERO_R,
+                gems: 2,
+                shields: Math.min(2, p2Def.initialShields || 0),
+                skillsReady: [true, true, true],
+                skillsSpentForever: [false, false, false],
+                trapped: false,
+                onAltar: false,
+              },
+            },
+          };
+        },
+
+        getOpponentId(playerId) {
+          return playerId === 'p1' ? 'p2' : 'p1';
+        },
+
+        getHeroDef(hero) {
+          return HERO_DEFS[hero.classId];
+        },
+
+        getRemainingSkillsCount(hero) {
+          return hero.skillsReady.filter(Boolean).length;
+        },
+
+        getEdgeDistanceBetweenHeroes(state) {
+          const a = state.heroes.p1;
+          const b = state.heroes.p2;
+          return Geometry.edgeDist(a.x, a.y, a.r, b.x, b.y, b.r);
+        },
+
+        canUseBaseAttack(state, playerId) {
+          const hero = state.heroes[playerId];
+          const opp = state.heroes[this.getOpponentId(playerId)];
+          if (state.baseAttackUsedThisTurn) return false;
+          if (state.ranThisTurn) return false; // Pénalité stricte de Course
+          const def = this.getHeroDef(hero);
+          const d = Geometry.edgeDist(hero.x, hero.y, hero.r, opp.x, opp.y, opp.r);
+          return d <= def.baseAttack.range + ARENA.RANGE_EPS;
+        },
+
+        canUseSkill(state, playerId, skillIndex) {
+          const hero = state.heroes[playerId];
+          const opp = state.heroes[this.getOpponentId(playerId)];
+          const def = this.getHeroDef(hero);
+          const skill = def.skills[skillIndex];
+          if (!skill) return false;
+          if (state.skillUsedThisTurn) return false;
+          if (!hero.skillsReady[skillIndex]) return false;
+          if (skill.oncePerGame && hero.skillsSpentForever && hero.skillsSpentForever[skillIndex]) return false;
+          // Pénalité stricte de Course : bloque toutes les compétences [Épée]
+          if (state.ranThisTurn && skill.offensive) return false;
+
+          if (skill.id === 'concentration' || skill.id === 'renforcement') {
+            return hero.gems > hero.shields;
+          }
+          if (skill.id === 'pas_du_vide') {
+            // Cage obscure bloque TOUT mouvement, y compris les compétences de mobilité
+            return !state.trappedThisTurn && !hero.trapped;
+          }
+          if (skill.needsTarget) {
+            const d = Geometry.edgeDist(hero.x, hero.y, hero.r, opp.x, opp.y, opp.r);
+            return d <= skill.range + ARENA.RANGE_EPS;
+          }
+          return true;
+        },
+
+        checkWinConditions(state) {
+          for (const pid of ['p1', 'p2']) {
+            const h = state.heroes[pid];
+            if (h.gems >= 3 && Geometry.isTouchingAltar(h)) {
+              state.winner = pid;
+              state.winCause = 'Autel';
+              state.phase = 'ended';
+              state.lastLog = `${pid === 'p1' ? 'P1' : 'IA (P2)'} gagne sur l'Autel avec ${h.gems} gemmes !`;
+              return true;
+            }
+          }
+          return false;
+        },
+
+        applyMove(state, playerId, destX, destY, mode) {
+          const hero = state.heroes[playerId];
+          const opp = state.heroes[this.getOpponentId(playerId)];
+          const maxDist = mode === 'run' ? ARENA.D2 : ARENA.D1;
+          const clamped = Geometry.clampDestination(hero.x, hero.y, destX, destY, maxDist, hero.r, opp);
+          const prevX = hero.x;
+          const prevY = hero.y;
+          const wasOnAltar = Boolean(hero.onAltar);
+          hero.x = clamped.x;
+          hero.y = clamped.y;
+
+          if (mode === 'run') {
+            state.ranThisTurn = true;
+          }
+
+          const nowOnAltar = Geometry.isTouchingAltar(hero);
+          let recharged = false;
+          if (nowOnAltar && !wasOnAltar) {
+            const hadUsed = hero.skillsReady.some(r => !r);
+            hero.skillsReady = hero.skillsReady.map((_, i) =>
+              hero.skillsSpentForever && hero.skillsSpentForever[i] ? false : true
+            );
+            recharged = hadUsed;
+          }
+          hero.onAltar = nowOnAltar;
+
+          state.phase = 'action';
+          const who = playerId === 'p1' ? 'P1' : 'IA';
+          state.lastLog = `${who} : ${mode === 'run' ? 'Course (D2)' : 'Marche (D1)'}${recharged ? ' • Compétences rechargées !' : ''}`;
+
+          const won = this.checkWinConditions(state);
+          return { from: { x: prevX, y: prevY }, to: { x: hero.x, y: hero.y }, recharged, won };
+        },
+
+        // Résout 1 touche offensive. Retourne le résultat détaillé pour les FX.
+        resolveSingleHit(state, attackerId, defenderId) {
+          const atk = state.heroes[attackerId];
+          const def = state.heroes[defenderId];
+
+          // 1. Si le défenseur a au moins 1 bouclier actif (Concentration), il absorbe la touche
+          if (def.shields > 0) {
+            def.shields -= 1;
+            return { type: 'shield_broken', attackerId, defenderId };
+          }
+          // 2. Sans bouclier et sans gemme : élimination immédiate
+          if (def.gems <= 0) {
+            state.winner = attackerId;
+            state.winCause = 'Élimination';
+            state.phase = 'ended';
+            return { type: 'elimination', attackerId, defenderId };
+          }
+          // 3. Sinon, transfert strict : -1 gemme au défenseur, +1 gemme à l'attaquant
+          def.gems -= 1;
+          atk.gems += 1;
+          if (def.shields > def.gems) def.shields = def.gems;
+          this.checkWinConditions(state);
+          return { type: 'gem_stolen', attackerId, defenderId };
+        },
+
+        applyBaseAttack(state, playerId) {
+          const oppId = this.getOpponentId(playerId);
+          const def = this.getHeroDef(state.heroes[playerId]);
+          state.baseAttackUsedThisTurn = true;
+          const result = this.resolveSingleHit(state, playerId, oppId);
+          const who = playerId === 'p1' ? 'P1' : 'IA';
+          if (result.type === 'shield_broken') {
+            state.lastLog = `${who} utilise ${def.baseAttack.name} : bouclier brisé !`;
+          } else if (result.type === 'gem_stolen') {
+            state.lastLog = `${who} utilise ${def.baseAttack.name} : 1 gemme volée !`;
+          } else {
+            state.lastLog = `${who} élimine son adversaire avec ${def.baseAttack.name} !`;
+          }
+          return [result];
+        },
+
+        applySkill(state, playerId, skillIndex, extraTargetPos = null) {
+          const hero = state.heroes[playerId];
+          const oppId = this.getOpponentId(playerId);
+          const opp = state.heroes[oppId];
+          const skill = this.getHeroDef(hero).skills[skillIndex];
+          const who = playerId === 'p1' ? 'P1' : 'IA';
+
+          state.skillUsedThisTurn = true;
+          hero.skillsReady[skillIndex] = false;
+          if (skill.oncePerGame) {
+            if (!hero.skillsSpentForever) hero.skillsSpentForever = [false, false, false];
+            hero.skillsSpentForever[skillIndex] = true;
+          }
+          const events = [];
+
+          if (skill.id === 'rayon_noir' || skill.id === 'drain_de_vie') {
+            const res = this.resolveSingleHit(state, playerId, oppId);
+            events.push(res);
+            state.lastLog =
+              res.type === 'shield_broken'
+                ? `${who} : ${skill.name} brise un bouclier !`
+                : res.type === 'gem_stolen'
+                  ? `${who} : ${skill.name} vole 1 gemme !`
+                  : `${who} : ${skill.name} achève l'adversaire !`;
+          } else if (skill.id === 'double_dagues') {
+            const res1 = this.resolveSingleHit(state, playerId, oppId);
+            events.push(res1);
+            if (state.phase !== 'ended') {
+              const res2 = this.resolveSingleHit(state, playerId, oppId);
+              events.push(res2);
+            }
+            const stolen = events.filter(e => e.type === 'gem_stolen').length;
+            const broken = events.filter(e => e.type === 'shield_broken').length;
+            if (state.phase === 'ended' && state.winCause === 'Élimination') {
+              state.lastLog = `${who} : Double Dagues achève l'adversaire !`;
+            } else {
+              state.lastLog = `${who} : Double Dagues (${broken ? '1 bouclier brisé' : ''}${broken && stolen ? ', ' : ''}${stolen ? stolen + ' gemme(s) volée(s)' : ''}) !`;
+            }
+          } else if (skill.id === 'cage_obscure' || skill.id === 'coup_de_tete') {
+            opp.trapped = true;
+            events.push({ type: 'cage', defenderId: oppId });
+            if (skill.id === 'coup_de_tete') {
+              const hitRes = this.resolveSingleHit(state, playerId, oppId);
+              events.push(hitRes);
+              if (state.phase === 'ended' && state.winCause === 'Élimination') {
+                state.lastLog = `${who} : Coup de tête achève l'adversaire !`;
+              } else if (hitRes.type === 'shield_broken') {
+                state.lastLog = `${who} : Coup de tête brise 1 bouclier et bloque le déplacement adverse !`;
+              } else {
+                state.lastLog = `${who} : Coup de tête vole 1 gemme et bloque le déplacement adverse !`;
+              }
+            } else {
+              state.lastLog = `${who} : ${skill.name} bloque le déplacement adverse au prochain tour !`;
+            }
+          } else if (skill.id === 'concentration' || skill.id === 'renforcement') {
+            if (hero.shields < hero.gems) {
+              hero.shields += 1;
+            }
+            events.push({ type: 'shield_add', playerId });
+            state.lastLog = `${who} active ${skill.name} (+1 bouclier).`;
+          } else if (skill.id === 'fureur') {
+            // Détruit définitivement 1 gemme ennemie (hors de circulation, non transférée à l'Ogre)
+            if (opp.shields > 0) {
+              opp.shields -= 1;
+              events.push({ type: 'shield_broken', attackerId: playerId, defenderId: oppId });
+              state.lastLog = `${who} : Fureur brise 1 bouclier ennemi !`;
+            } else if (opp.gems > 0) {
+              opp.gems -= 1;
+              if (opp.shields > opp.gems) opp.shields = opp.gems;
+              events.push({ type: 'gem_destroyed', attackerId: playerId, defenderId: oppId });
+              state.lastLog = `${who} : Fureur détruit définitivement 1 gemme ennemie (hors jeu) !`;
+            } else {
+              state.winner = playerId;
+              state.winCause = 'Élimination';
+              state.phase = 'ended';
+              events.push({ type: 'elimination', attackerId: playerId, defenderId: oppId });
+              state.lastLog = `${who} : Fureur achève l'adversaire !`;
+            }
+          } else if (skill.id === 'transfert') {
+            const wasOnAltar = Boolean(hero.onAltar);
+            const tx = hero.x;
+            const ty = hero.y;
+            hero.x = opp.x;
+            hero.y = opp.y;
+            opp.x = tx;
+            opp.y = ty;
+            const nowOnAltar = Geometry.isTouchingAltar(hero);
+            let recharged = false;
+            if (nowOnAltar && !wasOnAltar) {
+              const hadUsed = hero.skillsReady.some(r => !r);
+              hero.skillsReady = hero.skillsReady.map((_, i) =>
+                hero.skillsSpentForever && hero.skillsSpentForever[i] ? false : true
+              );
+              recharged = hadUsed;
+            }
+            hero.onAltar = nowOnAltar;
+            opp.onAltar = Geometry.isTouchingAltar(opp);
+            events.push({ type: 'swap', playerId, defenderId: oppId, recharged });
+            state.lastLog = `${who} : Transfert échange les positions !${recharged ? ' Compétences rechargées !' : ''}`;
+            this.checkWinConditions(state);
+          } else if (skill.id === 'pas_du_vide') {
+            // Course gratuite D2 (ne réactive pas les attaques si déjà en Course)
+            const wasOnAltar = Boolean(hero.onAltar);
+            const target = extraTargetPos || { x: ARENA.ALTAR_X, y: ARENA.ALTAR_Y };
+            const clamped = Geometry.clampDestination(hero.x, hero.y, target.x, target.y, ARENA.D2, hero.r, opp);
+            const from = { x: hero.x, y: hero.y };
+            hero.x = clamped.x;
+            hero.y = clamped.y;
+            const nowOnAltar = Geometry.isTouchingAltar(hero);
+            let recharged = false;
+            if (nowOnAltar && !wasOnAltar) {
+              const hadUsed = hero.skillsReady.some(r => !r);
+              hero.skillsReady = hero.skillsReady.map((_, i) =>
+                hero.skillsSpentForever && hero.skillsSpentForever[i] ? false : true
+              );
+              recharged = hadUsed;
+            }
+            hero.onAltar = nowOnAltar;
+            events.push({ type: 'dash', playerId, from, to: { x: hero.x, y: hero.y }, recharged });
+            state.lastLog = `${who} : Pas du vide !${recharged ? ' Compétences rechargées !' : ''}`;
+            this.checkWinConditions(state);
+          }
+
+          return events;
+        },
+
+        startNextTurn(state) {
+          if (state.phase === 'ended') return;
+          const next = this.getOpponentId(state.activePlayer);
+          state.activePlayer = next;
+          if (next === 'p1') state.turn += 1;
+          state.ranThisTurn = false;
+          state.trappedThisTurn = false;
+          state.baseAttackUsedThisTurn = false;
+          state.skillUsedThisTurn = false;
+          state.moveMode = 'walk';
+          state.actionUsed = false;
+
+          const activeHero = state.heroes[next];
+          if (activeHero.trapped) {
+            // La cage bloque tout mouvement (base + compétences de mobilité) pendant ce tour
+            activeHero.trapped = false;
+            state.trappedThisTurn = true;
+            state.phase = 'action';
+            state.lastLog = `${next === 'p1' ? 'P1' : 'IA'} est bloqué par la Cage obscure : aucun mouvement possible !`;
+          } else {
+            state.phase = 'move';
+            state.lastLog =
+              next === 'p1'
+                ? 'Votre tour — glissez depuis votre jeton pour vous déplacer.'
+                : 'Tour de l’IA (P2)…';
+          }
+        },
+      };
+
+      /* =====================================================================
+       * 3. IA HEURISTIQUE DÉTERMINISTE (P2)
+       * ===================================================================== */
+      const TacticalAI = {
+        // Calcule un point d'interception situé entre P1 et l'Autel (contrôle de l'Autel)
+        getAltarBlockPoint(ai, p1) {
+          const ax = ARENA.ALTAR_X;
+          const ay = ARENA.ALTAR_Y;
+          const vx = p1.x - ax;
+          const vy = p1.y - ay;
+          const dist = Math.hypot(vx, vy) || 1;
+          const nx = vx / dist;
+          const ny = vy / dist;
+          // Juste devant l'Autel sur la ligne Autel -> P1 (contact bord-à-bord si possible)
+          const offset = ARENA.ALTAR_R + ai.r + 6;
+          return {
+            x: ax + nx * offset,
+            y: ay + ny * offset,
+          };
+        },
+
+        // Calcule un point au contact (D1) de P1, biaisé vers l'axe Autel
+        getMeleeInterceptPoint(ai, p1) {
+          const toAltarX = ARENA.ALTAR_X - p1.x;
+          const toAltarY = ARENA.ALTAR_Y - p1.y;
+          const dAltar = Math.hypot(toAltarX, toAltarY) || 1;
+          const contactDist = ai.r + p1.r + 4;
+          const candidateX = p1.x + (toAltarX / dAltar) * contactDist;
+          const candidateY = p1.y + (toAltarY / dAltar) * contactDist;
+          const sep = Geometry.distCenters(candidateX, candidateY, ARENA.ALTAR_X, ARENA.ALTAR_Y);
+          if (sep < ai.r + ARENA.ALTAR_R + 2) {
+            const awayX = p1.x - ARENA.ALTAR_X;
+            const awayY = p1.y - ARENA.ALTAR_Y;
+            const dAway = Math.hypot(awayX, awayY) || 1;
+            return {
+              x: p1.x + (awayX / dAway) * contactDist,
+              y: p1.y + (awayY / dAway) * contactDist,
+            };
+          }
+          return { x: candidateX, y: candidateY };
+        },
+
+        chooseMove(state) {
+          const ai = state.heroes.p2;
+          const p1 = state.heroes.p1;
+          const def = RulesEngine.getHeroDef(ai);
+          const skillsLeft = RulesEngine.getRemainingSkillsCount(ai);
+
+          const moveToward = (tx, ty, mode) => {
+            const maxDist = mode === 'run' ? ARENA.D2 : ARENA.D1;
+            const c = Geometry.clampDestination(ai.x, ai.y, tx, ty, maxDist, ai.r, p1);
+            return { x: c.x, y: c.y, mode };
+          };
+
+          // 1. Gagner sur l'Autel si >= 3 gemmes
+          if (ai.gems >= 3) {
+            const dAltar = Geometry.edgeDist(ai.x, ai.y, ai.r, ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R);
+            const mode = dAltar <= ARENA.D1 + 10 ? 'walk' : 'run';
+            return moveToward(ARENA.ALTAR_X, ARENA.ALTAR_Y, mode);
+          }
+
+          // 2. Achever P1 s'il a 0 gemme
+          if (p1.gems === 0) {
+            const dP1 = Geometry.edgeDist(ai.x, ai.y, ai.r, p1.x, p1.y, p1.r);
+            const maxAtkRange = ai.skillsReady[0] ? def.skills[0].range : def.baseAttack.range;
+            const mode = dP1 - maxAtkRange <= ARENA.D1 ? 'walk' : 'run';
+            return moveToward(p1.x, p1.y, mode);
+          }
+
+          // Profil Assassin : priorité absolue au corps à corps + contrôle de l'axe entre P1 et l'Autel
+          if (ai.classId === 'assassin') {
+            const dP1 = Geometry.edgeDist(ai.x, ai.y, ai.r, p1.x, p1.y, p1.r);
+            const blockPt = this.getAltarBlockPoint(ai, p1);
+            const meleePt = this.getMeleeInterceptPoint(ai, p1);
+
+            // Si très loin de P1, foncer en Course (D2) vers le point d'interception / contact
+            if (dP1 > ARENA.D1 + 12) {
+              const target = Geometry.distCenters(ai.x, ai.y, blockPt.x, blockPt.y) < dP1 ? blockPt : meleePt;
+              return moveToward(target.x, target.y, 'run');
+            }
+
+            // Déjà au contact : rester collé à P1 tout en coupant la ligne vers l'Autel (ou recharger si <= 1 compétence)
+            if (skillsLeft <= 1 && Geometry.distCenters(p1.x, p1.y, ARENA.ALTAR_X, ARENA.ALTAR_Y) > ARENA.D2) {
+              return moveToward(ARENA.ALTAR_X, ARENA.ALTAR_Y, 'walk');
+            }
+            return moveToward(blockPt.x, blockPt.y, 'walk');
+          }
+
+          // Profil Magicien : se rapprocher de l'Autel pour contrôler & frapper à distance, ou recharger si <= 1 compétence
+          if (skillsLeft <= 1 && !Geometry.isTouchingAltar(ai)) {
+            const dAltar = Geometry.edgeDist(ai.x, ai.y, ai.r, ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R);
+            const mode = dAltar <= ARENA.D1 ? 'walk' : 'run';
+            return moveToward(ARENA.ALTAR_X, ARENA.ALTAR_Y, mode);
+          }
+
+          const dAltar = Geometry.edgeDist(ai.x, ai.y, ai.r, ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R);
+          if (!Geometry.isTouchingAltar(ai) && dAltar > 12) {
+            const mode = dAltar <= ARENA.D1 ? 'walk' : 'run';
+            return moveToward(ARENA.ALTAR_X, ARENA.ALTAR_Y, mode);
+          }
+
+          const dP1 = Geometry.edgeDist(ai.x, ai.y, ai.r, p1.x, p1.y, p1.r);
+          if (dP1 > ARENA.D2) {
+            return moveToward(p1.x, p1.y, 'walk');
+          }
+          return { x: ai.x, y: ai.y, mode: 'walk' };
+        },
+
+        chooseAction(state) {
+          const ai = state.heroes.p2;
+          const p1 = state.heroes.p1;
+          const def = RulesEngine.getHeroDef(ai);
+
+          // 1. Achever P1 si 0 gemme
+          if (p1.gems === 0) {
+            const atkIdx = def.skills.findIndex(s => s.offensive && RulesEngine.canUseSkill(state, 'p2', def.skills.indexOf(s)));
+            if (atkIdx !== -1) return { type: 'skill', index: atkIdx };
+            if (RulesEngine.canUseBaseAttack(state, 'p2')) return { type: 'base' };
+          }
+
+          // 2. Compétence offensive prioritaire si à portée
+          for (let i = 0; i < def.skills.length; i++) {
+            const sk = def.skills[i];
+            if (sk.offensive && RulesEngine.canUseSkill(state, 'p2', i)) {
+              return { type: 'skill', index: i };
+            }
+          }
+
+          // 3. Attaque de base si disponible
+          if (RulesEngine.canUseBaseAttack(state, 'p2')) {
+            return { type: 'base' };
+          }
+
+          // 4. Contrôle prioritaire pour verrouiller l'adversaire
+          const ctrlIdx = def.skills.findIndex(s => s.id === 'cage_obscure' || s.id === 'coup_de_tete');
+          if (ctrlIdx !== -1 && RulesEngine.canUseSkill(state, 'p2', ctrlIdx)) {
+            return { type: 'skill', index: ctrlIdx };
+          }
+
+          // 5. Bouclier si gemme non protégée
+          const concIdx = def.skills.findIndex(s => s.id === 'concentration' || s.id === 'renforcement');
+          if (concIdx !== -1 && RulesEngine.canUseSkill(state, 'p2', concIdx)) {
+            return { type: 'skill', index: concIdx };
+          }
+
+          // 6. Fureur (Ogre) si l'adversaire a des gemmes
+          const furyIdx = def.skills.findIndex(s => s.id === 'fureur');
+          if (furyIdx !== -1 && p1.gems > 0 && RulesEngine.canUseSkill(state, 'p2', furyIdx)) {
+            return { type: 'skill', index: furyIdx };
+          }
+
+          // 7. Transfert (Occultiste) pour voler l'accès à l'Autel si proche
+          const swapIdx = def.skills.findIndex(s => s.id === 'transfert');
+          if (
+            swapIdx !== -1 &&
+            ai.gems >= 2 &&
+            Geometry.distCenters(p1.x, p1.y, ARENA.ALTAR_X, ARENA.ALTAR_Y) < Geometry.distCenters(ai.x, ai.y, ARENA.ALTAR_X, ARENA.ALTAR_Y) &&
+            RulesEngine.canUseSkill(state, 'p2', swapIdx)
+          ) {
+            return { type: 'skill', index: swapIdx };
+          }
+
+          // 8. Assassin : Pas du vide pour foncer au contact de P1 ou verrouiller l'Autel
+          const dashIdx = def.skills.findIndex(s => s.id === 'pas_du_vide');
+          if (dashIdx !== -1 && RulesEngine.canUseSkill(state, 'p2', dashIdx)) {
+            const target = ai.gems >= 3 || RulesEngine.getRemainingSkillsCount(ai) <= 1
+              ? { x: ARENA.ALTAR_X, y: ARENA.ALTAR_Y }
+              : this.getMeleeInterceptPoint(ai, p1);
+            return { type: 'skill', index: dashIdx, target };
+          }
+
+          return { type: 'pass' };
+        },
+      };
+
+      /* =====================================================================
+       * 4. RENDU CANVAS 2D (FX, animations fluides 60 FPS, prévisualisations)
+       * ===================================================================== */
+      class ArenaRenderer {
+        constructor(canvas) {
+          this.canvas = canvas;
+          this.ctx = canvas.getContext('2d');
+          this.visual = {
+            p1: { x: ARENA.EQUIL_P1_X, y: ARENA.EQUIL_HERO_Y },
+            p2: { x: ARENA.EQUIL_P2_X, y: ARENA.EQUIL_HERO_Y },
+          };
+          this.particles = [];
+          this.waves = [];
+          this.flyingGems = [];
+          this.time = 0;
+        }
+
+        resize() {
+          const wrapper = document.getElementById('arena-wrapper');
+          if (!wrapper) return;
+          const rect = wrapper.getBoundingClientRect();
+          const aspect = ARENA.W / ARENA.H;
+          let cssW = Math.max(240, rect.width - 8);
+          let cssH = cssW / aspect;
+          if (cssH > rect.height - 8) {
+            cssH = Math.max(300, rect.height - 8);
+            cssW = cssH * aspect;
+          }
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          this.canvas.style.width = `${Math.floor(cssW)}px`;
+          this.canvas.style.height = `${Math.floor(cssH)}px`;
+          this.canvas.width = Math.floor(cssW * dpr);
+          this.canvas.height = Math.floor(cssH * dpr);
+          this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          this.scaleX = cssW / ARENA.W;
+          this.scaleY = cssH / ARENA.H;
+        }
+
+        clientToArena(clientX, clientY) {
+          const rect = this.canvas.getBoundingClientRect();
+          const sx = (clientX - rect.left) / Math.max(1, rect.width);
+          const sy = (clientY - rect.top) / Math.max(1, rect.height);
+          return { x: sx * ARENA.W, y: sy * ARENA.H };
+        }
+
+        syncVisualInstant(state) {
+          this.visual.p1.x = state.heroes.p1.x;
+          this.visual.p1.y = state.heroes.p1.y;
+          this.visual.p2.x = state.heroes.p2.x;
+          this.visual.p2.y = state.heroes.p2.y;
+        }
+
+        spawnBurst(x, y, color, count = 18, speed = 220) {
+          for (let i = 0; i < count; i++) {
+            const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+            const v = speed * (0.35 + Math.random() * 0.75);
+            this.particles.push({
+              x,
+              y,
+              vx: Math.cos(a) * v,
+              vy: Math.sin(a) * v,
+              life: 0.45 + Math.random() * 0.25,
+              maxLife: 0.7,
+              color,
+              r: 3 + Math.random() * 4,
+            });
+          }
+        }
+
+        spawnLifeLossWave(x, y, color = '#ef4444') {
+          this.waves.push({ x, y, r: ARENA.HERO_R * 0.7, maxR: 185, life: 0.42, maxLife: 0.42, color });
+        }
+
+        spawnFlyingGem(fromX, fromY, toX, toY, color = '#facc15') {
+          this.flyingGems.push({ fromX, fromY, toX, toY, t: 0, dur: 0.45, color });
+        }
+
+        drawArenaBackground(ctx, state) {
+          ctx.save();
+          // Sol pierre médiéval sombre
+          const grad = ctx.createRadialGradient(ARENA.W * 0.5, ARENA.H * 0.45, 60, ARENA.W * 0.5, ARENA.H * 0.5, ARENA.H * 0.65);
+          grad.addColorStop(0, '#231e19');
+          grad.addColorStop(0.65, '#15120f');
+          grad.addColorStop(1, '#0c0a08');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, ARENA.W, ARENA.H);
+
+          // Dallage discret
+          ctx.strokeStyle = 'rgba(217, 179, 108, 0.06)';
+          ctx.lineWidth = 1.5;
+          const step = 90;
+          for (let x = step; x < ARENA.W; x += step) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, ARENA.H);
+            ctx.stroke();
+          }
+          for (let y = step; y < ARENA.H; y += step) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(ARENA.W, y);
+            ctx.stroke();
+          }
+
+          // Triangle équilatéral de repère (Autel - P1 - P2)
+          ctx.strokeStyle = 'rgba(217, 179, 108, 0.16)';
+          ctx.setLineDash([10, 10]);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(ARENA.ALTAR_X, ARENA.ALTAR_Y);
+          ctx.lineTo(ARENA.EQUIL_P1_X, ARENA.EQUIL_HERO_Y);
+          ctx.lineTo(ARENA.EQUIL_P2_X, ARENA.EQUIL_HERO_Y);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Autel central lumineux
+          const pulse = 0.85 + 0.15 * Math.sin(this.time * 3.2);
+          const aura = ctx.createRadialGradient(
+            ARENA.ALTAR_X,
+            ARENA.ALTAR_Y,
+            ARENA.ALTAR_R * 0.2,
+            ARENA.ALTAR_X,
+            ARENA.ALTAR_Y,
+            ARENA.ALTAR_R * 2.1 * pulse
+          );
+          aura.addColorStop(0, 'rgba(250, 204, 21, 0.35)');
+          aura.addColorStop(0.55, 'rgba(34, 211, 238, 0.14)');
+          aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R * 2.1 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#1e1b14';
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#fef08a';
+          ctx.font = '800 18px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('AUTEL', ARENA.ALTAR_X, ARENA.ALTAR_Y);
+
+          // Distance bord-à-bord affichée discrètement
+          const edgeD = Math.max(0, RulesEngine.getEdgeDistanceBetweenHeroes(state));
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.45)';
+          ctx.font = '600 15px Inter, sans-serif';
+          ctx.fillText(`Écart P1-P2 : ${Math.round(edgeD)} px`, ARENA.W * 0.5, ARENA.H - 24);
+          ctx.restore();
+        }
+
+        drawMovePreview(ctx, state, ui) {
+          if (state.activePlayer !== 'p1' || state.phase !== 'move') return;
+          const p1 = state.heroes.p1;
+          const range = state.moveMode === 'run' ? ARENA.D2 : ARENA.D1;
+          const color = state.moveMode === 'run' ? '#38bdf8' : '#facc15';
+
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = 0.45;
+          ctx.setLineDash([12, 8]);
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(p1.x, p1.y, p1.r + range, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          if (ui.previewMovePos) {
+            const dest = ui.previewMovePos;
+            ctx.globalAlpha = 0.9;
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(dest.x, dest.y);
+            ctx.stroke();
+
+            ctx.fillStyle = color;
+            ctx.globalAlpha = 0.25;
+            ctx.beginPath();
+            ctx.arc(dest.x, dest.y, p1.r, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.globalAlpha = 0.95;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        drawActionPreview(ctx, state, ui) {
+          if (state.activePlayer !== 'p1' || state.phase !== 'action' || ui.selectedAction === null) return;
+          const p1 = state.heroes.p1;
+          const p2 = state.heroes.p2;
+          const def = RulesEngine.getHeroDef(p1);
+          const isBase = ui.selectedAction === 'base';
+          const spec = isBase ? def.baseAttack : def.skills[ui.selectedAction];
+          if (!spec) return;
+
+          const range = spec.range || 0;
+          const needsTarget = isBase || Boolean(spec.needsTarget);
+          const edgeDist = Geometry.edgeDist(p1.x, p1.y, p1.r, p2.x, p2.y, p2.r);
+          const inRange = !needsTarget || edgeDist <= range + ARENA.RANGE_EPS;
+
+          ctx.save();
+          if (range > 0) {
+            ctx.strokeStyle = inRange ? '#34d399' : '#f87171';
+            ctx.globalAlpha = 0.5;
+            ctx.setLineDash([10, 8]);
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(p1.x, p1.y, p1.r + range, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          if (needsTarget) {
+            const pulse = 1 + 0.08 * Math.sin(this.time * 8);
+            ctx.strokeStyle = inRange ? '#22c55e' : '#ef4444';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(p2.x, p2.y, (p2.r + 12) * pulse, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const badgeText = inRange ? 'À PORTÉE' : 'HORS PORTÉE';
+            ctx.fillStyle = inRange ? 'rgba(22, 163, 74, 0.9)' : 'rgba(220, 38, 38, 0.9)';
+            ctx.beginPath();
+            ctx.roundRect(p2.x - 66, p2.y - p2.r - 48, 132, 28, 10);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '800 13px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(badgeText, p2.x, p2.y - p2.r - 34);
+          }
+          ctx.restore();
+        }
+
+        drawPortrait(ctx, classId, x, y, r) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x, y, r - 4, 0, Math.PI * 2);
+          ctx.clip();
+
+          if (classId === 'magicien') {
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(x - r, y - r, r * 2, r * 2);
+            // Barbe & cheveux blanc-gris
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.arc(x, y + r * 0.42, r * 0.65, 0, Math.PI * 2);
+            ctx.fill();
+            // Visage
+            ctx.fillStyle = '#c28e63';
+            ctx.beginPath();
+            ctx.arc(x, y - r * 0.08, r * 0.44, 0, Math.PI * 2);
+            ctx.fill();
+            // Yeux dorés
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(x - r * 0.22, y - r * 0.14, 7, 5);
+            ctx.fillRect(x + r * 0.1, y - r * 0.14, 7, 5);
+          } else if (classId === 'assassin') {
+            ctx.fillStyle = '#14532d';
+            ctx.fillRect(x - r, y - r, r * 2, r * 2);
+            // Oreilles pointues
+            ctx.fillStyle = '#4ade80';
+            ctx.beginPath();
+            ctx.moveTo(x - r * 0.35, y - r * 0.05);
+            ctx.lineTo(x - r * 0.98, y - r * 0.32);
+            ctx.lineTo(x - r * 0.35, y + r * 0.18);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(x + r * 0.35, y - r * 0.05);
+            ctx.lineTo(x + r * 0.98, y - r * 0.32);
+            ctx.lineTo(x + r * 0.35, y + r * 0.18);
+            ctx.closePath();
+            ctx.fill();
+            // Tête gobelin
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath();
+            ctx.arc(x, y, r * 0.48, 0, Math.PI * 2);
+            ctx.fill();
+            // Yeux jaunes
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(x - r * 0.24, y - r * 0.12, 8, 5);
+            ctx.fillRect(x + r * 0.1, y - r * 0.12, 8, 5);
+          } else if (classId === 'ogre') {
+            ctx.fillStyle = '#7c2d12';
+            ctx.fillRect(x - r, y - r, r * 2, r * 2);
+            ctx.fillStyle = '#ea580c';
+            ctx.beginPath();
+            ctx.arc(x, y + 2, r * 0.62, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(x - 12, y - 6, 7, 5);
+            ctx.fillRect(x + 5, y - 6, 7, 5);
+          } else {
+            ctx.fillStyle = '#4c1d95';
+            ctx.fillRect(x - r, y - r, r * 2, r * 2);
+            ctx.fillStyle = '#f5d0fe';
+            ctx.beginPath();
+            ctx.arc(x, y + 2, r * 0.52, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#a855f7';
+            ctx.fillRect(x - 11, y - 5, 6, 4);
+            ctx.fillRect(x + 5, y - 5, 6, 4);
+          }
+          ctx.restore();
+        }
+
+        drawHeroToken(ctx, hero, visPos, isActive, isP1) {
+          ctx.save();
+          const x = visPos.x;
+          const y = visPos.y;
+          const r = hero.r;
+
+          if (isActive) {
+            ctx.strokeStyle = isP1 ? '#facc15' : '#ef4444';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(x, y, r + 9 + Math.sin(this.time * 6) * 2, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          this.drawPortrait(ctx, hero.classId, x, y, r);
+
+          ctx.strokeStyle = isP1 ? '#fef08a' : '#fca5a5';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.stroke();
+
+          if (hero.shields > 0) {
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([8, 5]);
+            ctx.beginPath();
+            ctx.arc(x, y, r + 5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          if (hero.trapped) {
+            ctx.strokeStyle = '#c084fc';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(x - r - 6, y - r - 6, (r + 6) * 2, (r + 6) * 2);
+          }
+
+          ctx.fillStyle = isP1 ? '#facc15' : '#f87171';
+          ctx.font = '800 15px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(isP1 ? 'P1' : 'IA', x, y + r + 20);
+          ctx.restore();
+        }
+
+        render(state, ui, dt) {
+          this.time += dt;
+          const lerp = 1 - Math.exp(-16 * dt);
+          this.visual.p1.x += (state.heroes.p1.x - this.visual.p1.x) * lerp;
+          this.visual.p1.y += (state.heroes.p1.y - this.visual.p1.y) * lerp;
+          this.visual.p2.x += (state.heroes.p2.x - this.visual.p2.x) * lerp;
+          this.visual.p2.y += (state.heroes.p2.y - this.visual.p2.y) * lerp;
+
+          const ctx = this.ctx;
+          ctx.save();
+          ctx.scale(this.scaleX || 1, this.scaleY || 1);
+
+          this.drawArenaBackground(ctx, state);
+          this.drawMovePreview(ctx, state, ui);
+          this.drawActionPreview(ctx, state, ui);
+
+          this.drawHeroToken(ctx, state.heroes.p2, this.visual.p2, state.activePlayer === 'p2', false);
+          this.drawHeroToken(ctx, state.heroes.p1, this.visual.p1, state.activePlayer === 'p1', true);
+
+          // Ondes de choc
+          for (let i = this.waves.length - 1; i >= 0; i--) {
+            const w = this.waves[i];
+            w.life -= dt;
+            if (w.life <= 0) {
+              this.waves.splice(i, 1);
+              continue;
+            }
+            const p = 1 - w.life / w.maxLife;
+            ctx.save();
+            ctx.strokeStyle = w.color;
+            ctx.globalAlpha = (1 - p) * 0.8;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(w.x, w.y, w.r + (w.maxR - w.r) * p, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Particules
+          for (let i = this.particles.length - 1; i >= 0; i--) {
+            const pt = this.particles[i];
+            pt.life -= dt;
+            if (pt.life <= 0) {
+              this.particles.splice(i, 1);
+              continue;
+            }
+            pt.x += pt.vx * dt;
+            pt.y += pt.vy * dt;
+            ctx.save();
+            ctx.fillStyle = pt.color;
+            ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Gemmes volantes
+          for (let i = this.flyingGems.length - 1; i >= 0; i--) {
+            const g = this.flyingGems[i];
+            g.t += dt / g.dur;
+            if (g.t >= 1) {
+              this.flyingGems.splice(i, 1);
+              continue;
+            }
+            const ease = 1 - Math.pow(1 - g.t, 3);
+            const x = g.fromX + (g.toX - g.fromX) * ease;
+            const y = g.fromY + (g.toY - g.fromY) * ease - Math.sin(g.t * Math.PI) * 55;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(Math.PI / 4);
+            ctx.fillStyle = g.color;
+            ctx.fillRect(-10, -10, 20, 20);
+            ctx.restore();
+          }
+
+          ctx.restore();
+        }
+      }
+
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+        }
+
+        ensureContext() {
+          if (this.ctx) return this.ctx;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          this.ctx = new AudioCtx();
+          return this.ctx;
+        }
+
+        playLifeLoss(isElimination = false) {
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+            const now = ctx.currentTime;
+            // Impact grave (descente de fréquence)
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = isElimination ? 'sawtooth' : 'triangle';
+            osc.frequency.setValueAtTime(isElimination ? 210 : 280, now);
+            osc.frequency.exponentialRampToValueAtTime(isElimination ? 46 : 72, now + (isElimination ? 0.55 : 0.28));
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(isElimination ? 0.24 : 0.18, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + (isElimination ? 0.6 : 0.32));
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + (isElimination ? 0.62 : 0.34));
+
+            // Couche de bruit filtré pour le craquement de gemme
+            const bufferSize = Math.floor(ctx.sampleRate * 0.14);
+            const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+              data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+            }
+            const noise = ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(isElimination ? 900 : 1400, now);
+            filter.Q.value = 1.6;
+
+            const nGain = ctx.createGain();
+            nGain.gain.setValueAtTime(0.14, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+            noise.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(ctx.destination);
+            noise.start(now);
+          } catch (_) {
+            // Ignore si l'audio est bloqué par le navigateur
+          }
+        }
+
+        playShieldBreak() {
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+            const now = ctx.currentTime;
+            // Tintement cristallin qui se brise (deux harmoniques hautes descendantes)
+            const freqs = [1180, 1640];
+            freqs.forEach((f, idx) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = idx === 0 ? 'triangle' : 'sine';
+              osc.frequency.setValueAtTime(f, now + idx * 0.02);
+              osc.frequency.exponentialRampToValueAtTime(f * 0.42, now + 0.22 + idx * 0.04);
+
+              gain.gain.setValueAtTime(0.001, now + idx * 0.02);
+              gain.gain.linearRampToValueAtTime(0.14, now + idx * 0.02 + 0.01);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25 + idx * 0.04);
+
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + idx * 0.02);
+              osc.stop(now + 0.28 + idx * 0.04);
+            });
+          } catch (_) {}
+        }
+
+        playVictory() {
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+            const now = ctx.currentTime;
+            const notes = [523.25, 659.25, 783.99, 1046.5]; // Do5, Mi5, Sol5, Do6
+            notes.forEach((freq, i) => {
+              const t = now + i * 0.09;
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, t);
+
+              gain.gain.setValueAtTime(0.001, t);
+              gain.gain.linearRampToValueAtTime(0.16, t + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.45);
+            });
+          } catch (_) {}
+        }
+
+        playDefeat() {
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+            const now = ctx.currentTime;
+            const notes = [392.0, 349.23, 311.13, 220.0]; // Sol4, Fa4, Mib4, La3
+            notes.forEach((freq, i) => {
+              const t = now + i * 0.14;
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(freq, t);
+              osc.frequency.exponentialRampToValueAtTime(freq * 0.88, t + 0.35);
+
+              const filter = ctx.createBiquadFilter();
+              filter.type = 'lowpass';
+              filter.frequency.setValueAtTime(900, t);
+
+              gain.gain.setValueAtTime(0.001, t);
+              gain.gain.linearRampToValueAtTime(0.11, t + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+
+              osc.connect(filter);
+              filter.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.4);
+            });
+          } catch (_) {}
+        }
+
+        playStep(steps = 2, interval = 0.095, volume = 0.045) {
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+            const now = ctx.currentTime;
+            for (let s = 0; s < steps; s++) {
+              const t = now + s * interval;
+              const bufferSize = Math.floor(ctx.sampleRate * 0.045);
+              const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+              const data = buffer.getChannelData(0);
+              for (let i = 0; i < bufferSize; i++) {
+                data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.8);
+              }
+
+              const noise = ctx.createBufferSource();
+              noise.buffer = buffer;
+
+              const filter = ctx.createBiquadFilter();
+              filter.type = 'bandpass';
+              filter.frequency.setValueAtTime(340 + Math.random() * 140, t);
+              filter.Q.value = 1.9;
+
+              const gain = ctx.createGain();
+              gain.gain.setValueAtTime(0.001, t);
+              gain.gain.linearRampToValueAtTime(volume * (0.85 + Math.random() * 0.3), t + 0.006);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+
+              noise.connect(filter);
+              filter.connect(gain);
+              gain.connect(ctx.destination);
+              noise.start(t);
+            }
+          } catch (_) {}
+        }
+      }
+
+      /* =====================================================================
+       * 5. CONTRÔLEUR HUD & BOUCLE PRINCIPALE
+       * ===================================================================== */
+      class GameController {
+        constructor() {
+          this.canvas = document.getElementById('game-canvas');
+          this.renderer = new ArenaRenderer(this.canvas);
+          this.sound = new SoundFX();
+          this.selectedHeroClass = 'magicien';
+          this.coinChoice = 'pile';
+          this.coinWinner = null;
+          this.state = RulesEngine.createInitialState(this.selectedHeroClass, 'p1');
+          this.ui = {
+            previewMovePos: null,
+            previewDashPos: null,
+            isDragging: false,
+            selectedAction: null, // 'base' | 0 | 1 | 2
+          };
+          this.lastFrame = performance.now();
+          this.aiTimer = null;
+
+          this.bindEvents();
+          this.renderer.resize();
+          this.renderer.syncVisualInstant(this.state);
+          this.updateHUD();
+          requestAnimationFrame(this.loop.bind(this));
+        }
+
+        flipCoin() {
+          const sides = ['pile', 'face'];
+          const landed = sides[Math.floor(Math.random() * sides.length)];
+          const p1Won = landed === this.coinChoice;
+          this.coinWinner = p1Won ? 'p1' : 'p2';
+          const el = document.getElementById('coin-result-text');
+          el.textContent = p1Won
+            ? `${landed.toUpperCase()} — P1 commence !`
+            : `${landed.toUpperCase()} — IA (P2) commence !`;
+          el.className = `text-[11px] font-bold text-right ${p1Won ? 'text-amber-300' : 'text-red-300'}`;
+          return this.coinWinner;
+        }
+
+        bindEvents() {
+          window.addEventListener('resize', () => this.renderer.resize());
+
+          // Sélection héros P1
+          document.querySelectorAll('.hero-select-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              this.selectedHeroClass = btn.dataset.selectHero;
+              document.querySelectorAll('.hero-select-btn').forEach(b => {
+                const active = b.dataset.selectHero === this.selectedHeroClass;
+                b.className = `hero-select-btn hud-btn text-left p-3 rounded-xl border-2 flex flex-col gap-1.5 ${
+                  active
+                    ? 'border-amber-400 bg-amber-400/10 text-amber-200'
+                    : 'border-slate-700 bg-slate-900/70 text-slate-100'
+                }`;
+              });
+            });
+          });
+
+          // Choix Pile / Face & lancer de pièce
+          document.querySelectorAll('.coin-choice-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              this.coinChoice = btn.dataset.coinChoice;
+              this.coinWinner = null;
+              document.querySelectorAll('.coin-choice-btn').forEach(b => {
+                const active = b.dataset.coinChoice === this.coinChoice;
+                b.className = `coin-choice-btn hud-btn px-2.5 py-1 rounded-lg border text-[11px] font-bold ${
+                  active
+                    ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                    : 'border-slate-700 bg-slate-950 text-slate-300'
+                }`;
+              });
+              const el = document.getElementById('coin-result-text');
+              el.textContent = 'Tirage auto au lancement';
+              el.className = 'text-[11px] font-semibold text-slate-300 text-right';
+            });
+          });
+
+          document.getElementById('btn-flip-coin').addEventListener('click', () => {
+            this.flipCoin();
+          });
+
+          document.getElementById('btn-start-game').addEventListener('click', () => {
+            const starter = this.coinWinner || this.flipCoin();
+            document.getElementById('start-modal').classList.add('hidden');
+            this.resetGame(starter);
+          });
+
+          document.getElementById('btn-replay').addEventListener('click', () => {
+            document.getElementById('end-modal').classList.add('hidden');
+            document.getElementById('end-modal').classList.remove('flex');
+            const starter = this.flipCoin();
+            const pool = ['magicien', 'assassin', 'ogre', 'occultiste'];
+            const nextAiHero = pool[Math.floor(Math.random() * pool.length)];
+            this.resetGame(starter, nextAiHero);
+          });
+
+          // Mode de déplacement
+          document.getElementById('btn-mode-walk').addEventListener('click', () => {
+            this.state.moveMode = 'walk';
+            if (this.ui.previewMovePos) {
+              const p1 = this.state.heroes.p1;
+              this.ui.previewMovePos = Geometry.clampDestination(p1.x, p1.y, this.ui.previewMovePos.x, this.ui.previewMovePos.y, ARENA.D1, p1.r, this.state.heroes.p2);
+            }
+            this.updateHUD();
+          });
+
+          document.getElementById('btn-mode-run').addEventListener('click', () => {
+            this.state.moveMode = 'run';
+            if (this.ui.previewMovePos) {
+              const p1 = this.state.heroes.p1;
+              this.ui.previewMovePos = Geometry.clampDestination(p1.x, p1.y, this.ui.previewMovePos.x, this.ui.previewMovePos.y, ARENA.D2, p1.r, this.state.heroes.p2);
+            }
+            this.updateHUD();
+          });
+
+          document.getElementById('btn-confirm-move').addEventListener('click', () => {
+            if (this.state.activePlayer !== 'p1' || this.state.phase !== 'move') return;
+            const p1 = this.state.heroes.p1;
+            const dest = this.ui.previewMovePos || { x: p1.x, y: p1.y };
+            const movedDist = Geometry.distCenters(p1.x, p1.y, dest.x, dest.y);
+            const res = RulesEngine.applyMove(this.state, 'p1', dest.x, dest.y, this.state.moveMode);
+            if (movedDist > 4) {
+              const steps = this.state.moveMode === 'run' ? 4 : 2;
+              const interval = this.state.moveMode === 'run' ? 0.07 : 0.1;
+              this.sound.playStep(steps, interval, 0.045);
+            }
+            if (res.recharged) this.renderer.spawnBurst(p1.x, p1.y, '#22d3ee', 26, 260);
+            this.ui.previewMovePos = null;
+            this.ui.selectedAction = null;
+            this.updateHUD();
+            if (res.won) this.showEndScreen();
+          });
+
+          document.getElementById('btn-confirm-action').addEventListener('click', () => {
+            this.confirmPlayerAction();
+          });
+
+          document.getElementById('btn-pass-turn').addEventListener('click', () => {
+            if (this.state.activePlayer !== 'p1' || this.state.phase !== 'action') return;
+            this.state.lastLog = 'P1 passe son tour.';
+            this.ui.selectedAction = null;
+            this.ui.previewDashPos = null;
+            RulesEngine.startNextTurn(this.state);
+            this.updateHUD();
+            if (this.state.activePlayer === 'p2') this.runAITurn();
+          });
+
+          // Pointer Events (souris + tactile) sur le Canvas
+          this.canvas.addEventListener('pointerdown', (e) => {
+            if (this.state.activePlayer !== 'p1') return;
+            const pt = this.renderer.clientToArena(e.clientX, e.clientY);
+            const p1 = this.state.heroes.p1;
+            const p2 = this.state.heroes.p2;
+
+            if (this.state.phase === 'move') {
+              this.ui.isDragging = true;
+              const maxDist = this.state.moveMode === 'run' ? ARENA.D2 : ARENA.D1;
+              this.ui.previewMovePos = Geometry.clampDestination(p1.x, p1.y, pt.x, pt.y, maxDist, p1.r, p2);
+            } else if (this.state.phase === 'action' && this.ui.selectedAction !== null) {
+              // Clic direct sur l'adversaire pour attaquer / utiliser une compétence ciblée
+              const clickedOpp = Geometry.distCenters(pt.x, pt.y, p2.x, p2.y) <= p2.r + 24;
+              if (clickedOpp) {
+                const isBase = this.ui.selectedAction === 'base';
+                const skill = !isBase ? RulesEngine.getHeroDef(p1).skills[this.ui.selectedAction] : null;
+                if (isBase || (skill && skill.needsTarget)) {
+                  this.confirmPlayerAction();
+                  return;
+                }
+              }
+              if (typeof this.ui.selectedAction === 'number') {
+                const skill = RulesEngine.getHeroDef(p1).skills[this.ui.selectedAction];
+                if (skill && skill.id === 'pas_du_vide') {
+                  this.ui.isDragging = true;
+                  this.ui.previewDashPos = Geometry.clampDestination(p1.x, p1.y, pt.x, pt.y, ARENA.D2, p1.r, p2);
+                }
+              }
+            }
+          });
+
+          window.addEventListener('pointermove', (e) => {
+            if (!this.ui.isDragging || this.state.activePlayer !== 'p1') return;
+            const pt = this.renderer.clientToArena(e.clientX, e.clientY);
+            const p1 = this.state.heroes.p1;
+            if (this.state.phase === 'move') {
+              const maxDist = this.state.moveMode === 'run' ? ARENA.D2 : ARENA.D1;
+              this.ui.previewMovePos = Geometry.clampDestination(p1.x, p1.y, pt.x, pt.y, maxDist, p1.r, this.state.heroes.p2);
+            } else if (this.state.phase === 'action' && typeof this.ui.selectedAction === 'number') {
+              this.ui.previewDashPos = Geometry.clampDestination(p1.x, p1.y, pt.x, pt.y, ARENA.D2, p1.r, this.state.heroes.p2);
+            }
+          });
+
+          window.addEventListener('pointerup', () => {
+            this.ui.isDragging = false;
+          });
+        }
+
+        resetGame(starter = 'p1', forcedP2ClassId = null) {
+          if (this.aiTimer) clearTimeout(this.aiTimer);
+          this.state = RulesEngine.createInitialState(this.selectedHeroClass, starter, forcedP2ClassId);
+          this.ui = { previewMovePos: null, previewDashPos: null, isDragging: false, selectedAction: null };
+          this.renderer.syncVisualInstant(this.state);
+          this.updateHUD();
+          if (this.state.activePlayer === 'p2') {
+            this.runAITurn();
+          }
+        }
+
+        triggerActionFX(events) {
+          for (const ev of events) {
+            if (ev.type === 'gem_stolen') {
+              const atk = this.state.heroes[ev.attackerId];
+              const def = this.state.heroes[ev.defenderId];
+              this.renderer.spawnFlyingGem(def.x, def.y, atk.x, atk.y, '#facc15');
+              this.renderer.spawnLifeLossWave(def.x, def.y, '#ef4444');
+              this.renderer.spawnBurst(def.x, def.y, '#ef4444', 20, 260);
+              this.sound.playLifeLoss(false);
+            } else if (ev.type === 'shield_broken') {
+              const def = this.state.heroes[ev.defenderId];
+              this.renderer.spawnBurst(def.x, def.y, '#22d3ee', 18, 220);
+              this.sound.playShieldBreak();
+            } else if (ev.type === 'gem_destroyed') {
+              const def = this.state.heroes[ev.defenderId];
+              this.renderer.spawnLifeLossWave(def.x, def.y, '#fb923c');
+              this.renderer.spawnBurst(def.x, def.y, '#fb923c', 24, 280);
+              this.sound.playLifeLoss(false);
+            } else if (ev.type === 'swap') {
+              const a = this.state.heroes[ev.playerId];
+              const b = this.state.heroes[ev.defenderId];
+              this.renderer.spawnBurst(a.x, a.y, '#e879f9', 18, 220);
+              this.renderer.spawnBurst(b.x, b.y, '#c084fc', 18, 220);
+              this.sound.playStep(2, 0.08, 0.04);
+            } else if (ev.type === 'dash') {
+              const h = this.state.heroes[ev.playerId];
+              this.renderer.spawnBurst(h.x, h.y, '#34d399', 16, 200);
+              this.sound.playStep(4, 0.06, 0.045);
+            } else if (ev.type === 'elimination') {
+              const def = this.state.heroes[ev.defenderId];
+              this.renderer.spawnLifeLossWave(def.x, def.y, '#dc2626');
+              this.renderer.spawnBurst(def.x, def.y, '#ef4444', 36, 360);
+              this.sound.playLifeLoss(true);
+            } else if (ev.type === 'cage') {
+              const def = this.state.heroes[ev.defenderId];
+              this.renderer.spawnBurst(def.x, def.y, '#c084fc', 22, 200);
+            }
+          }
+        }
+
+        confirmPlayerAction() {
+          if (this.state.activePlayer !== 'p1' || this.state.phase !== 'action') return;
+          if (this.ui.selectedAction === null) return;
+
+          let events = [];
+          if (this.ui.selectedAction === 'base') {
+            if (!RulesEngine.canUseBaseAttack(this.state, 'p1')) return;
+            events = RulesEngine.applyBaseAttack(this.state, 'p1');
+          } else {
+            const idx = this.ui.selectedAction;
+            if (!RulesEngine.canUseSkill(this.state, 'p1', idx)) return;
+            events = RulesEngine.applySkill(this.state, 'p1', idx, this.ui.previewDashPos);
+          }
+
+          this.triggerActionFX(events);
+          this.ui.selectedAction = null;
+          this.ui.previewDashPos = null;
+
+          if (this.state.phase === 'ended') {
+            this.updateHUD();
+            this.showEndScreen();
+            return;
+          }
+
+          // L'attaque de base et la compétence sont indépendantes : le joueur reste en phase Action
+          // tant qu'il peut encore agir ou qu'il n'a pas cliqué sur "PASSER / FIN".
+          this.updateHUD();
+        }
+
+        runAITurn() {
+          if (this.state.phase === 'ended') return;
+
+          // Étape 1 : Déplacement (si pas bloqué par Cage obscure)
+          if (this.state.phase === 'move') {
+            this.aiTimer = setTimeout(() => {
+              if (this.state.phase === 'ended') return;
+              const mv = TacticalAI.chooseMove(this.state);
+              const aiBefore = this.state.heroes.p2;
+              const movedDist = Geometry.distCenters(aiBefore.x, aiBefore.y, mv.x, mv.y);
+              const res = RulesEngine.applyMove(this.state, 'p2', mv.x, mv.y, mv.mode);
+              if (movedDist > 4) {
+                const steps = mv.mode === 'run' ? 4 : 2;
+                const interval = mv.mode === 'run' ? 0.07 : 0.1;
+                this.sound.playStep(steps, interval, 0.038);
+              }
+              if (res.recharged) {
+                const ai = this.state.heroes.p2;
+                this.renderer.spawnBurst(ai.x, ai.y, '#22d3ee', 24, 240);
+              }
+              this.updateHUD();
+              if (res.won) {
+                this.showEndScreen();
+                return;
+              }
+              this.scheduleAIAction();
+            }, 480);
+          } else {
+            this.scheduleAIAction();
+          }
+        }
+
+        scheduleAIAction() {
+          this.aiTimer = setTimeout(() => {
+            if (this.state.phase === 'ended') return;
+            const act = TacticalAI.chooseAction(this.state);
+            let events = [];
+            if (act.type === 'base') {
+              events = RulesEngine.applyBaseAttack(this.state, 'p2');
+            } else if (act.type === 'skill') {
+              events = RulesEngine.applySkill(this.state, 'p2', act.index, act.target || null);
+            } else {
+              this.state.lastLog = 'IA (P2) termine son tour.';
+              this.triggerActionFX(events);
+              RulesEngine.startNextTurn(this.state);
+              this.updateHUD();
+              return;
+            }
+            this.triggerActionFX(events);
+
+            if (this.state.phase === 'ended') {
+              this.updateHUD();
+              this.showEndScreen();
+              return;
+            }
+            // L'IA peut enchaîner son attaque de base et une compétence dans le même tour
+            this.updateHUD();
+            this.scheduleAIAction();
+          }, 520);
+        }
+
+        showEndScreen() {
+          const modal = document.getElementById('end-modal');
+          const icon = document.getElementById('end-icon');
+          const title = document.getElementById('end-title');
+          const cause = document.getElementById('end-cause');
+          const turns = document.getElementById('end-turns');
+
+          const p1Won = this.state.winner === 'p1';
+          title.textContent = p1Won ? 'VICTOIRE !' : 'DÉFAITE';
+          title.className = `text-2xl font-black tracking-tight ${p1Won ? 'text-amber-300' : 'text-red-400'}`;
+          cause.textContent = `Cause : ${this.state.winCause}`;
+          turns.textContent = `Partie terminée en ${this.state.turn} tour${this.state.turn > 1 ? 's' : ''}`;
+          icon.textContent = p1Won ? '🏆' : '☠️';
+          icon.className = `w-16 h-16 rounded-full flex items-center justify-center text-3xl border-2 ${
+            p1Won ? 'bg-amber-400/20 border-amber-400' : 'bg-red-500/20 border-red-500'
+          }`;
+
+          if (p1Won) {
+            this.sound.playVictory();
+          } else {
+            this.sound.playDefeat();
+          }
+
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        }
+
+        renderGems(containerId, hero, isP1) {
+          const el = document.getElementById(containerId);
+          const count = Math.max(hero.gems, 0);
+          let html = '';
+          if (count === 0) {
+            html = `<div class="gem-diamond gem-empty" title="0 gemme (danger !)"></div>`;
+          } else {
+            for (let i = 0; i < count; i++) {
+              const shielded = i < hero.shields ? 'gem-shielded' : '';
+              html += `<div class="gem-diamond ${isP1 ? 'gem-p1' : 'gem-p2'} ${shielded}"></div>`;
+            }
+          }
+          el.innerHTML = html;
+        }
+
+        renderPips(containerId, hero, isP1) {
+          const el = document.getElementById(containerId);
+          el.innerHTML = hero.skillsReady
+            .map(ready => `<div class="skill-pip ${ready ? (isP1 ? 'skill-pip-ready-p1' : 'skill-pip-ready-p2') : 'skill-pip-used'}"></div>`)
+            .join('');
+        }
+
+        updateHUD() {
+          const s = this.state;
+          const p1 = s.heroes.p1;
+          const p2 = s.heroes.p2;
+          const p1Def = RulesEngine.getHeroDef(p1);
+          const p2Def = RulesEngine.getHeroDef(p2);
+
+          document.getElementById('p1-class-name').textContent = p1Def.name;
+          document.getElementById('p2-class-name').textContent = p2Def.name;
+          document.getElementById('p1-status-badge').style.display = p1.trapped ? 'inline-block' : 'none';
+          document.getElementById('p2-status-badge').style.display = p2.trapped ? 'inline-block' : 'none';
+
+          this.renderGems('p1-gems', p1, true);
+          this.renderGems('p2-gems', p2, false);
+          this.renderPips('p1-pips', p1, true);
+          this.renderPips('p2-pips', p2, false);
+
+          document.getElementById('turn-counter').textContent = s.turn;
+          const pill = document.getElementById('active-turn-pill');
+          pill.textContent = s.activePlayer === 'p1' ? 'P1' : 'IA';
+          pill.className = `text-[9px] font-bold mt-0.5 px-1.5 py-0.5 rounded-full border ${
+            s.activePlayer === 'p1'
+              ? 'bg-amber-400/20 text-amber-300 border-amber-400/40'
+              : 'bg-red-500/20 text-red-300 border-red-500/40'
+          }`;
+
+          document.getElementById('phase-label').textContent =
+            s.phase === 'move' ? 'DÉPLACEMENT' : s.phase === 'action' ? 'ACTION' : 'FIN';
+          document.getElementById('action-log').textContent = s.lastLog;
+
+          const moveHud = document.getElementById('hud-move-controls');
+          const actionHud = document.getElementById('hud-action-controls');
+          const aiWait = document.getElementById('hud-ai-wait');
+
+          if (s.activePlayer === 'p2' && s.phase !== 'ended') {
+            moveHud.classList.add('hidden');
+            actionHud.classList.add('hidden');
+            actionHud.classList.remove('flex');
+            aiWait.classList.remove('hidden');
+            aiWait.classList.add('flex');
+            return;
+          }
+
+          aiWait.classList.add('hidden');
+          aiWait.classList.remove('flex');
+
+          if (s.phase === 'move') {
+            moveHud.classList.remove('hidden');
+            actionHud.classList.add('hidden');
+            actionHud.classList.remove('flex');
+
+            const walkBtn = document.getElementById('btn-mode-walk');
+            const runBtn = document.getElementById('btn-mode-run');
+            const isWalk = s.moveMode === 'walk';
+            walkBtn.className = `hud-btn flex-1 py-2.5 px-2 rounded-xl border text-xs font-bold flex flex-col items-center justify-center ${
+              isWalk ? 'bg-amber-400/20 border-amber-400 text-amber-200' : 'bg-slate-900 border-slate-700 text-slate-300'
+            }`;
+            runBtn.className = `hud-btn flex-1 py-2.5 px-2 rounded-xl border text-xs font-bold flex flex-col items-center justify-center ${
+              !isWalk ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-900 border-slate-700 text-slate-300'
+            }`;
+          } else if (s.phase === 'action') {
+            moveHud.classList.add('hidden');
+            actionHud.classList.remove('hidden');
+            actionHud.classList.add('flex');
+
+            const grid = document.getElementById('action-skills-grid');
+            const baseOk = RulesEngine.canUseBaseAttack(s, 'p1');
+            let html = `
+              <button data-act="base" class="hud-btn p-2 rounded-xl border text-[10px] font-bold flex flex-col items-center justify-center gap-0.5 ${
+                this.ui.selectedAction === 'base' ? 'border-red-400 bg-red-500/20 text-white' : 'border-slate-700 bg-slate-900 text-slate-200'
+              }" ${baseOk ? '' : 'disabled'}>
+                <span class="px-1 rounded text-[8px] badge-epee">[Épée]</span>
+                <span class="truncate w-full text-center">${p1Def.baseAttack.shortLabel}</span>
+                <span class="text-[9px] text-slate-400">${p1Def.baseAttack.rangeKey}</span>
+              </button>
+            `;
+
+            p1Def.skills.forEach((sk, idx) => {
+              const ok = RulesEngine.canUseSkill(s, 'p1', idx);
+              const selected = this.ui.selectedAction === idx;
+              html += `
+                <button data-act="${idx}" class="hud-btn p-2 rounded-xl border text-[10px] font-bold flex flex-col items-center justify-center gap-0.5 ${
+                  selected ? 'border-cyan-400 bg-cyan-500/20 text-white' : 'border-slate-700 bg-slate-900 text-slate-200'
+                }" ${ok ? '' : 'disabled'}>
+                  <span class="px-1 rounded text-[8px] ${sk.badgeClass}">[${sk.category}]</span>
+                  <span class="truncate w-full text-center">${sk.name}</span>
+                  <span class="text-[9px] text-slate-400">${sk.rangeKey || 'Soi'}</span>
+                </button>
+              `;
+            });
+
+            grid.innerHTML = html;
+            grid.querySelectorAll('button[data-act]').forEach(btn => {
+              btn.addEventListener('click', () => {
+                const raw = btn.dataset.act;
+                this.ui.selectedAction = raw === 'base' ? 'base' : Number(raw);
+                this.ui.previewDashPos = null;
+                this.updateHUD();
+              });
+            });
+
+            const confirmBtn = document.getElementById('btn-confirm-action');
+            confirmBtn.disabled = this.ui.selectedAction === null;
+            confirmBtn.textContent = this.ui.selectedAction === 'base' ? 'ATTAQUER' : 'UTILISER';
+
+            const passBtn = document.getElementById('btn-pass-turn');
+          const acted = s.baseAttackUsedThisTurn || s.skillUsedThisTurn;
+          passBtn.textContent = acted ? 'FIN TOUR' : 'PASSER';
+          }
+        }
+
+        loop(now) {
+          const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+          this.lastFrame = now;
+          this.renderer.render(this.state, this.ui, dt);
+          requestAnimationFrame(this.loop.bind(this));
+        }
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        new GameController();
+      });
+    })();
+  </script>
+</body>
+</html>
