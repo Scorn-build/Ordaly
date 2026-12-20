@@ -27,7 +27,9 @@ export function renderCollectionScreen(container, store, actions) {
             <button data-inspect-hero="${h.id}" class="inspect-btn hud-btn p-2 rounded-xl border flex flex-col items-center gap-1 ${
               active ? 'border-amber-400 bg-amber-400/15' : 'border-slate-800 bg-slate-900/75'
             } ${unlocked ? '' : 'opacity-55'}">
-              <span class="text-xl">${unlocked ? h.glyph : '🔒'}</span>
+              ${unlocked
+  ? `<img src="${h.image}" alt="${h.name}" class="w-10 h-10 rounded-full object-cover border border-amber-400/50" />`
+  : `<span class="text-xl">🔒</span>`}
               <span class="text-[10px] font-bold text-white truncate w-full text-center">${h.name}</span>
             </button>
           `;
