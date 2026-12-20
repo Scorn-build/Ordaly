@@ -1,1 +1,236 @@
+// Rendu 2D de l'arène : lit le terrain équipé et les couleurs de skins
+import { ARENA } from './constants.js';
+import { Geometry } from './geometry.js';
+import { RulesEngine } from './rulesEngine.js';
+import { getTerrainById, getSkinById } from '../data/shopItems.js';
 
+export class ArenaRenderer {
+  constructor(canvas, options = {}) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.terrain = getTerrainById(options.terrainId || 'default');
+    this.p1SkinId = options.p1SkinId || 'default';
+    this.p2SkinId = options.p2SkinId || 'default';
+    this.visual = {
+      p1: { x: ARENA.EQUIL_P1_X, y: ARENA.EQUIL_HERO_Y },
+      p2: { x: ARENA.EQUIL_P2_X, y: ARENA.EQUIL_HERO_Y },
+    };
+    this.particles = [];
+    this.waves = [];
+    this.flyingGems = [];
+    this.time = 0;
+  }
+
+  resize() {
+    const wrapper = document.getElementById('arena-wrapper');
+    if (!wrapper) return;
+    const rect = wrapper.getBoundingClientRect();
+    const aspect = ARENA.W / ARENA.H;
+    let cssW = Math.max(240, rect.width - 8);
+    let cssH = cssW / aspect;
+    if (cssH > rect.height - 8) {
+      cssH = Math.max(300, rect.height - 8);
+      cssW = cssH * aspect;
+    }
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.style.width = `${Math.floor(cssW)}px`;
+    this.canvas.style.height = `${Math.floor(cssH)}px`;
+    this.canvas.width = Math.floor(cssW * dpr);
+    this.canvas.height = Math.floor(cssH * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.scaleX = cssW / ARENA.W;
+    this.scaleY = cssH / ARENA.H;
+  }
+
+  clientToArena(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / Math.max(1, rect.width)) * ARENA.W,
+      y: ((clientY - rect.top) / Math.max(1, rect.height)) * ARENA.H,
+    };
+  }
+
+  syncVisualInstant(state) {
+    this.visual.p1 = { x: state.heroes.p1.x, y: state.heroes.p1.y };
+    this.visual.p2 = { x: state.heroes.p2.x, y: state.heroes.p2.y };
+  }
+
+  spawnBurst(x, y, color, count = 18, speed = 220) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const v = speed * (0.35 + Math.random() * 0.75);
+      this.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.45 + Math.random() * 0.25, maxLife: 0.7, color, r: 3 + Math.random() * 4 });
+    }
+  }
+
+  spawnLifeLossWave(x, y, color = '#ef4444') {
+    this.waves.push({ x, y, r: ARENA.HERO_R * 0.7, maxR: 185, life: 0.42, maxLife: 0.42, color });
+  }
+
+  spawnFlyingGem(fromX, fromY, toX, toY, color = '#facc15') {
+    this.flyingGems.push({ fromX, fromY, toX, toY, t: 0, dur: 0.45, color });
+  }
+
+  drawArenaBackground(ctx, state) {
+    ctx.save();
+    const grad = ctx.createRadialGradient(ARENA.W * 0.5, ARENA.H * 0.45, 60, ARENA.W * 0.5, ARENA.H * 0.5, ARENA.H * 0.65);
+    grad.addColorStop(0, this.terrain.inner);
+    grad.addColorStop(0.65, this.terrain.mid);
+    grad.addColorStop(1, this.terrain.outer);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, ARENA.W, ARENA.H);
+
+    ctx.strokeStyle = this.terrain.grid;
+    ctx.lineWidth = 1.5;
+    for (let x = 90; x < ARENA.W; x += 90) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ARENA.H); ctx.stroke();
+    }
+    for (let y = 90; y < ARENA.H; y += 90) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ARENA.W, y); ctx.stroke();
+    }
+
+    ctx.strokeStyle = 'rgba(217, 179, 108, 0.16)';
+    ctx.setLineDash([10, 10]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ARENA.ALTAR_X, ARENA.ALTAR_Y);
+    ctx.lineTo(ARENA.EQUIL_P1_X, ARENA.EQUIL_HERO_Y);
+    ctx.lineTo(ARENA.EQUIL_P2_X, ARENA.EQUIL_HERO_Y);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#1e1b14';
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.font = '800 18px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('AUTEL', ARENA.ALTAR_X, ARENA.ALTAR_Y);
+
+    const edgeD = Math.max(0, RulesEngine.getEdgeDistanceBetweenHeroes(state));
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.45)';
+    ctx.font = '600 15px Inter, sans-serif';
+    ctx.fillText(`Écart P1-P2 : ${Math.round(edgeD)} px`, ARENA.W * 0.5, ARENA.H - 24);
+    ctx.restore();
+  }
+
+  drawHeroToken(ctx, hero, visPos, isActive, isP1) {
+    const skin = getSkinById(hero.classId, isP1 ? this.p1SkinId : this.p2SkinId);
+    ctx.save();
+    const { x, y } = visPos;
+    const r = hero.r;
+
+    if (isActive) {
+      ctx.strokeStyle = skin?.accent || (isP1 ? '#facc15' : '#ef4444');
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 9 + Math.sin(this.time * 6) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 42px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(RulesEngine.getHeroDef(hero).glyph, x, y + 2);
+
+    ctx.strokeStyle = skin?.ring || (isP1 ? '#fef08a' : '#fca5a5');
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (hero.shields > 0) {
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 5]);
+      ctx.beginPath();
+      ctx.arc(x, y, r + 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (hero.trapped) {
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x - r - 6, y - r - 6, (r + 6) * 2, (r + 6) * 2);
+    }
+    ctx.fillStyle = isP1 ? '#facc15' : '#f87171';
+    ctx.font = '800 15px Inter, sans-serif';
+    ctx.fillText(isP1 ? 'P1' : 'IA', x, y + r + 20);
+    ctx.restore();
+  }
+
+  render(state, ui, dt) {
+    this.time += dt;
+    const lerp = 1 - Math.exp(-16 * dt);
+    this.visual.p1.x += (state.heroes.p1.x - this.visual.p1.x) * lerp;
+    this.visual.p1.y += (state.heroes.p1.y - this.visual.p1.y) * lerp;
+    this.visual.p2.x += (state.heroes.p2.x - this.visual.p2.x) * lerp;
+    this.visual.p2.y += (state.heroes.p2.y - this.visual.p2.y) * lerp;
+
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.scale(this.scaleX || 1, this.scaleY || 1);
+    this.drawArenaBackground(ctx, state);
+
+    if (state.activePlayer === 'p1' && state.phase === 'move') {
+      const p1 = state.heroes.p1;
+      const range = state.moveMode === 'run' ? ARENA.D2 : ARENA.D1;
+      ctx.save();
+      ctx.strokeStyle = state.moveMode === 'run' ? '#38bdf8' : '#facc15';
+      ctx.globalAlpha = 0.45;
+      ctx.setLineDash([12, 8]);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(p1.x, p1.y, p1.r + range, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    this.drawHeroToken(ctx, state.heroes.p2, this.visual.p2, state.activePlayer === 'p2', false);
+    this.drawHeroToken(ctx, state.heroes.p1, this.visual.p1, state.activePlayer === 'p1', true);
+
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const w = this.waves[i];
+      w.life -= dt;
+      if (w.life <= 0) { this.waves.splice(i, 1); continue; }
+      const p = 1 - w.life / w.maxLife;
+      ctx.save();
+      ctx.strokeStyle = w.color;
+      ctx.globalAlpha = (1 - p) * 0.8;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, w.r + (w.maxR - w.r) * p, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) { this.particles.splice(i, 1); continue; }
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+      ctx.save();
+      ctx.fillStyle = pt.color;
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+}
