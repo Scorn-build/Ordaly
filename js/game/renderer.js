@@ -260,7 +260,6 @@ export class ArenaRenderer {
         const dest = ui.previewMovePos;
         const dist = Math.round(Math.hypot(dest.x - p1.x, dest.y - p1.y));
         ctx.save();
-        // Ligne entre le jeton et la destination
         ctx.strokeStyle = modeColor;
         ctx.globalAlpha = 0.75;
         ctx.setLineDash([8, 6]);
@@ -270,7 +269,6 @@ export class ArenaRenderer {
         ctx.lineTo(dest.x, dest.y);
         ctx.stroke();
 
-        // Rond fantôme à l'arrivée
         ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
         ctx.strokeStyle = modeColor;
         ctx.lineWidth = 3.5;
@@ -280,7 +278,6 @@ export class ArenaRenderer {
         ctx.fill();
         ctx.stroke();
 
-        // Portrait semi-transparent à l'intérieur du rond fantôme
         const img = this.heroImages[p1.classId];
         if (img && img.complete && img.naturalWidth > 0) {
           ctx.save();
@@ -293,7 +290,6 @@ export class ArenaRenderer {
           ctx.restore();
         }
 
-        // Badge de distance au milieu de la règle
         if (dist > 15) {
           const midX = (p1.x + dest.x) / 2;
           const midY = (p1.y + dest.y) / 2;
