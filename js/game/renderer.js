@@ -1,4 +1,4 @@
-// Rendu 2D de l'arène : lit le terrain équipé, les skins et les portraits ronds des héros
+// Rendu 2D de l'arène : terrain PNG, autel PNG, portraits ronds et prévisualisation de déplacement
 import { ARENA } from './constants.js';
 import { RulesEngine } from './rulesEngine.js';
 import { HERO_DEFS } from '../data/heroes.js';
@@ -22,9 +22,9 @@ export class ArenaRenderer {
       }
     });
 
-    // Préchargement des images du terrain et de l'autel
+    // Préchargement des images du terrain et de l'autel (.png)
     this.terrainImage = new Image();
-    this.terrainImage.src = 'assets/images/terrains/terrain.jpg';
+    this.terrainImage.src = 'assets/images/terrains/terrain.png';
     this.altarImage = new Image();
     this.altarImage.src = 'assets/images/terrains/autel.png';
 
@@ -92,8 +92,7 @@ export class ArenaRenderer {
     ctx.save();
     if (this.terrainImage && this.terrainImage.complete && this.terrainImage.naturalWidth > 0) {
       ctx.drawImage(this.terrainImage, 0, 0, ARENA.W, ARENA.H);
-      // Léger voile sombre pour garder une bonne lisibilité des jetons et cercles
-      ctx.fillStyle = 'rgba(6, 8, 13, 0.25)';
+      ctx.fillStyle = 'rgba(6, 8, 13, 0.2)';
       ctx.fillRect(0, 0, ARENA.W, ARENA.H);
     } else {
       const grad = ctx.createRadialGradient(ARENA.W * 0.5, ARENA.H * 0.45, 60, ARENA.W * 0.5, ARENA.H * 0.5, ARENA.H * 0.65);
@@ -157,8 +156,8 @@ export class ArenaRenderer {
     ctx.stroke();
 
     const edgeD = Math.max(0, RulesEngine.getEdgeDistanceBetweenHeroes(state));
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.45)';
-    ctx.font = '600 15px Inter, sans-serif';
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
+    ctx.font = '600 16px Inter, sans-serif';
     ctx.fillText(`Écart P1-P2 : ${Math.round(edgeD)} px`, ARENA.W * 0.5, ARENA.H - 24);
     ctx.restore();
   }
@@ -193,7 +192,7 @@ export class ArenaRenderer {
       ctx.restore();
     } else {
       ctx.fillStyle = '#ffffff';
-      ctx.font = '700 42px Inter, sans-serif';
+      ctx.font = '700 46px Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(RulesEngine.getHeroDef(hero).glyph, x, y + 2);
@@ -207,10 +206,10 @@ export class ArenaRenderer {
 
     if (hero.shields > 0) {
       ctx.strokeStyle = '#22d3ee';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.5;
       ctx.setLineDash([8, 5]);
       ctx.beginPath();
-      ctx.arc(x, y, r + 5, 0, Math.PI * 2);
+      ctx.arc(x, y, r + 6, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -220,8 +219,9 @@ export class ArenaRenderer {
       ctx.strokeRect(x - r - 6, y - r - 6, (r + 6) * 2, (r + 6) * 2);
     }
     ctx.fillStyle = isP1 ? '#facc15' : '#f87171';
-    ctx.font = '800 15px Inter, sans-serif';
-    ctx.fillText(isP1 ? 'P1' : 'IA', x, y + r + 20);
+    ctx.font = '800 18px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(isP1 ? 'P1' : 'IA', x, y + r + 24);
     ctx.restore();
   }
 
@@ -238,18 +238,82 @@ export class ArenaRenderer {
     ctx.scale(this.scaleX || 1, this.scaleY || 1);
     this.drawArenaBackground(ctx, state);
 
+    // Cercle de portée + règle de distance + rond fantôme de prévisualisation
     if (state.activePlayer === 'p1' && state.phase === 'move') {
       const p1 = state.heroes.p1;
       const range = state.moveMode === 'run' ? ARENA.D2 : ARENA.D1;
+      const modeColor = state.moveMode === 'run' ? '#38bdf8' : '#facc15';
+
+      // Cercle de portée maximale
       ctx.save();
-      ctx.strokeStyle = state.moveMode === 'run' ? '#38bdf8' : '#facc15';
-      ctx.globalAlpha = 0.45;
+      ctx.strokeStyle = modeColor;
+      ctx.globalAlpha = 0.5;
       ctx.setLineDash([12, 8]);
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(p1.x, p1.y, p1.r + range, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
+
+      // Prévisualisation du déplacement (ligne + distance + jeton fantôme)
+      if (ui && ui.previewMovePos) {
+        const dest = ui.previewMovePos;
+        const dist = Math.round(Math.hypot(dest.x - p1.x, dest.y - p1.y));
+        ctx.save();
+        // Ligne entre le jeton et la destination
+        ctx.strokeStyle = modeColor;
+        ctx.globalAlpha = 0.75;
+        ctx.setLineDash([8, 6]);
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(dest.x, dest.y);
+        ctx.stroke();
+
+        // Rond fantôme à l'arrivée
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.strokeStyle = modeColor;
+        ctx.lineWidth = 3.5;
+        ctx.setLineDash([10, 6]);
+        ctx.beginPath();
+        ctx.arc(dest.x, dest.y, p1.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Portrait semi-transparent à l'intérieur du rond fantôme
+        const img = this.heroImages[p1.classId];
+        if (img && img.complete && img.naturalWidth > 0) {
+          ctx.save();
+          ctx.globalAlpha = 0.55;
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.arc(dest.x, dest.y, p1.r - 2, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(img, dest.x - p1.r, dest.y - p1.r, p1.r * 2, p1.r * 2);
+          ctx.restore();
+        }
+
+        // Badge de distance au milieu de la règle
+        if (dist > 15) {
+          const midX = (p1.x + dest.x) / 2;
+          const midY = (p1.y + dest.y) / 2;
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 0.95;
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = modeColor;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(midX - 36, midY - 14, 72, 28, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = modeColor;
+          ctx.font = '800 14px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${dist} px`, midX, midY);
+        }
+        ctx.restore();
+      }
     }
 
     this.drawHeroToken(ctx, state.heroes.p2, this.visual.p2, state.activePlayer === 'p2', false);
