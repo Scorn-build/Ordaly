@@ -9,7 +9,7 @@ export const ARENA = {
   ALTAR_X: 900 * 0.5,
   ALTAR_Y: 1400 * 0.17,
   ALTAR_R: 84,
-  HERO_R: 60,
+  HERO_R: 60, // Jetons plus gros et plus lisibles
   MARGIN: 20,
   RANGE_EPS: 2,
   // Distances proportionnelles à la largeur W (bord-à-bord)
