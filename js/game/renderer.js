@@ -26,7 +26,7 @@ export class ArenaRenderer {
     this.terrainImage = new Image();
     this.terrainImage.src = 'assets/images/terrains/terrain.jpg';
     this.altarImage = new Image();
-    this.altarImage.src = 'assets/images/terrains/autel.jpg';
+    this.altarImage.src = 'assets/images/terrains/autel.png';
 
     this.visual = {
       p1: { x: ARENA.EQUIL_P1_X, y: ARENA.EQUIL_HERO_Y },
