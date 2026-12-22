@@ -180,7 +180,7 @@ export const HERO_DEFS = {
     id: 'occultiste',
     name: 'Occultiste',
     glyph: '☠️',
-    image: 'assets/images/heroes/magicien.png',
+    image: 'assets/images/heroes/occultiste.png',
     role: 'Vol / Échange',
     color: '#e879f9',
     bgGrad: 'linear-gradient(135deg, #4c1d95 0%, #1e1b4b 100%)',
