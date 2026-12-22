@@ -76,7 +76,7 @@ export class GameController {
           <button id="btn-confirm-move" class="hud-btn flex-1 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">VALIDER</button>
         </div>
         <div id="hud-action-controls" class="hidden flex-col gap-2">
-          <div class="grid grid-cols-4 gap-1.5" id="action-skills-grid"></div>
+          <div id="action-skills-grid" class="flex flex-col gap-1.5"></div>
           <div class="flex items-center gap-2">
             <button id="btn-confirm-action" class="hud-btn flex-1 py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs" disabled>UTILISER</button>
             <button id="btn-pass-turn" class="hud-btn py-2.5 px-4 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 font-bold text-xs">PASSER</button>
@@ -98,8 +98,16 @@ export class GameController {
     window.addEventListener('resize', () => this.renderer.resize());
     this.root.querySelector('#btn-quit-match')?.addEventListener('click', () => { this.destroy(); this.onExit(false); });
     this.root.querySelector('#btn-end-home')?.addEventListener('click', () => { this.destroy(); this.onExit(this.state.winner === 'p1'); });
-    this.root.querySelector('#btn-mode-walk')?.addEventListener('click', () => { this.state.moveMode = 'walk'; this.updateHUD(); });
-    this.root.querySelector('#btn-mode-run')?.addEventListener('click', () => { this.state.moveMode = 'run'; this.updateHUD(); });
+    this.root.querySelector('#btn-mode-walk')?.addEventListener('click', () => {
+      this.state.moveMode = 'walk';
+      this.ui.previewMovePos = null;
+      this.updateHUD();
+    });
+    this.root.querySelector('#btn-mode-run')?.addEventListener('click', () => {
+      this.state.moveMode = 'run';
+      this.ui.previewMovePos = null;
+      this.updateHUD();
+    });
 
     this.root.querySelector('#btn-confirm-move')?.addEventListener('click', () => {
       if (this.state.activePlayer !== 'p1' || this.state.phase !== 'move') return;
@@ -121,14 +129,29 @@ export class GameController {
       if (this.state.activePlayer === 'p2') this.runAITurn();
     });
 
+    const updatePreview = (e) => {
+      if (this.state.activePlayer !== 'p1' || this.state.phase !== 'move') return;
+      const pt = this.renderer.clientToArena(e.clientX, e.clientY);
+      const p1 = this.state.heroes.p1;
+      this.ui.previewMovePos = Geometry.clampDestination(
+        p1.x, p1.y, pt.x, pt.y,
+        this.state.moveMode === 'run' ? ARENA.D2 : ARENA.D1,
+        p1.r, this.state.heroes.p2
+      );
+    };
+
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this.state.activePlayer !== 'p1' || this.state.phase !== 'move') return;
       this.ui.isDragging = true;
-      const pt = this.renderer.clientToArena(e.clientX, e.clientY);
-      const p1 = this.state.heroes.p1;
-      this.ui.previewMovePos = Geometry.clampDestination(p1.x, p1.y, pt.x, pt.y, this.state.moveMode === 'run' ? ARENA.D2 : ARENA.D1, p1.r, this.state.heroes.p2);
+      this.canvas.setPointerCapture?.(e.pointerId);
+      updatePreview(e);
+    });
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (!this.ui.isDragging) return;
+      updatePreview(e);
     });
     window.addEventListener('pointerup', () => { this.ui.isDragging = false; });
+    window.addEventListener('pointercancel', () => { this.ui.isDragging = false; });
   }
 
   confirmPlayerAction() {
@@ -198,6 +221,17 @@ export class GameController {
     this.root.querySelector('#phase-label').textContent = s.phase === 'move' ? 'DÉPLACEMENT' : s.phase === 'action' ? 'ACTION' : 'FIN';
     this.root.querySelector('#action-log').textContent = s.lastLog;
 
+    const btnWalk = this.root.querySelector('#btn-mode-walk');
+    const btnRun = this.root.querySelector('#btn-mode-run');
+    if (btnWalk && btnRun) {
+      btnWalk.className = s.moveMode === 'walk'
+        ? 'hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-amber-400/20 border-amber-400 text-amber-200'
+        : 'hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700 text-slate-300';
+      btnRun.className = s.moveMode === 'run'
+        ? 'hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-sky-400/20 border-sky-400 text-sky-200'
+        : 'hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700 text-slate-300';
+    }
+
     const renderGems = (el, h, cls) => {
       el.innerHTML = Array.from({ length: Math.max(h.gems, 0) }, (_, i) => `<div class="gem-diamond ${cls} ${i < h.shields ? 'gem-shielded' : ''}"></div>`).join('') || `<div class="gem-diamond gem-empty"></div>`;
     };
@@ -219,16 +253,50 @@ export class GameController {
       moveHud.classList.add('hidden'); actionHud.classList.remove('hidden'); actionHud.classList.add('flex');
       const def = RulesEngine.getHeroDef(p1);
       const grid = this.root.querySelector('#action-skills-grid');
+      const baseSelected = this.ui.selectedAction === 'base';
+
       grid.innerHTML = `
-        <button data-act="base" ${RulesEngine.canUseBaseAttack(s, 'p1') ? '' : 'disabled'} class="hud-btn p-2 rounded-xl border text-[10px] font-bold border-slate-700 bg-slate-900 text-slate-200">Base</button>
-        ${def.skills.map((sk, idx) => `<button data-act="${idx}" ${RulesEngine.canUseSkill(s, 'p1', idx) ? '' : 'disabled'} class="hud-btn p-2 rounded-xl border text-[10px] font-bold border-slate-700 bg-slate-900 text-slate-200 truncate">${sk.name}</button>`).join('')}
+        <button
+          data-act="base"
+          ${RulesEngine.canUseBaseAttack(s, 'p1') ? '' : 'disabled'}
+          class="hud-btn w-full py-2.5 px-3 rounded-xl border text-xs font-black tracking-wide uppercase flex items-center justify-center gap-2 ${
+            baseSelected
+              ? 'border-amber-300 bg-amber-400/30 text-amber-100 ring-2 ring-amber-400/70'
+              : 'border-amber-500/60 bg-amber-500/15 text-amber-200'
+          }"
+        >
+          <span>⚔️</span>
+          <span>Attaque de base (${def.baseAttack.rangeKey})</span>
+        </button>
+        <div class="grid grid-cols-3 gap-1.5">
+          ${def.skills.map((sk, idx) => {
+            const isSel = this.ui.selectedAction === idx;
+            return `
+              <button
+                data-act="${idx}"
+                ${RulesEngine.canUseSkill(s, 'p1', idx) ? '' : 'disabled'}
+                class="hud-btn p-2 rounded-xl border text-[10px] font-bold truncate ${
+                  isSel
+                    ? 'border-cyan-300 bg-cyan-400/25 text-cyan-100 ring-2 ring-cyan-400/70'
+                    : 'border-slate-700 bg-slate-900 text-slate-200'
+                }"
+              >
+                ${sk.name}
+              </button>
+            `;
+          }).join('')}
+        </div>
       `;
+
       grid.querySelectorAll('button[data-act]').forEach(btn => {
         btn.addEventListener('click', () => {
           this.ui.selectedAction = btn.dataset.act === 'base' ? 'base' : Number(btn.dataset.act);
-          this.root.querySelector('#btn-confirm-action').disabled = false;
+          this.updateHUD();
         });
       });
+
+      const confirmBtn = this.root.querySelector('#btn-confirm-action');
+      if (confirmBtn) confirmBtn.disabled = this.ui.selectedAction === null;
     }
   }
 
