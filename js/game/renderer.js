@@ -22,6 +22,12 @@ export class ArenaRenderer {
       }
     });
 
+    // Préchargement des images du terrain et de l'autel
+    this.terrainImage = new Image();
+    this.terrainImage.src = 'assets/images/terrains/terrain.jpg';
+    this.altarImage = new Image();
+    this.altarImage.src = 'assets/images/terrains/autel.jpg';
+
     this.visual = {
       p1: { x: ARENA.EQUIL_P1_X, y: ARENA.EQUIL_HERO_Y },
       p2: { x: ARENA.EQUIL_P2_X, y: ARENA.EQUIL_HERO_Y },
@@ -84,20 +90,27 @@ export class ArenaRenderer {
 
   drawArenaBackground(ctx, state) {
     ctx.save();
-    const grad = ctx.createRadialGradient(ARENA.W * 0.5, ARENA.H * 0.45, 60, ARENA.W * 0.5, ARENA.H * 0.5, ARENA.H * 0.65);
-    grad.addColorStop(0, this.terrain.inner);
-    grad.addColorStop(0.65, this.terrain.mid);
-    grad.addColorStop(1, this.terrain.outer);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, ARENA.W, ARENA.H);
+    if (this.terrainImage && this.terrainImage.complete && this.terrainImage.naturalWidth > 0) {
+      ctx.drawImage(this.terrainImage, 0, 0, ARENA.W, ARENA.H);
+      // Léger voile sombre pour garder une bonne lisibilité des jetons et cercles
+      ctx.fillStyle = 'rgba(6, 8, 13, 0.25)';
+      ctx.fillRect(0, 0, ARENA.W, ARENA.H);
+    } else {
+      const grad = ctx.createRadialGradient(ARENA.W * 0.5, ARENA.H * 0.45, 60, ARENA.W * 0.5, ARENA.H * 0.5, ARENA.H * 0.65);
+      grad.addColorStop(0, this.terrain.inner);
+      grad.addColorStop(0.65, this.terrain.mid);
+      grad.addColorStop(1, this.terrain.outer);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, ARENA.W, ARENA.H);
 
-    ctx.strokeStyle = this.terrain.grid;
-    ctx.lineWidth = 1.5;
-    for (let x = 90; x < ARENA.W; x += 90) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ARENA.H); ctx.stroke();
-    }
-    for (let y = 90; y < ARENA.H; y += 90) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ARENA.W, y); ctx.stroke();
+      ctx.strokeStyle = this.terrain.grid;
+      ctx.lineWidth = 1.5;
+      for (let x = 90; x < ARENA.W; x += 90) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ARENA.H); ctx.stroke();
+      }
+      for (let y = 90; y < ARENA.H; y += 90) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ARENA.W, y); ctx.stroke();
+      }
     }
 
     ctx.strokeStyle = 'rgba(217, 179, 108, 0.16)';
@@ -112,18 +125,36 @@ export class ArenaRenderer {
     ctx.setLineDash([]);
 
     ctx.fillStyle = '#1e1b14';
+    ctx.beginPath();
+    ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (this.altarImage && this.altarImage.complete && this.altarImage.naturalWidth > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R - 2, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(
+        this.altarImage,
+        ARENA.ALTAR_X - ARENA.ALTAR_R,
+        ARENA.ALTAR_Y - ARENA.ALTAR_R,
+        ARENA.ALTAR_R * 2,
+        ARENA.ALTAR_R * 2
+      );
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '800 18px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('AUTEL', ARENA.ALTAR_X, ARENA.ALTAR_Y);
+    }
+
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R, 0, Math.PI * 2);
-    ctx.fill();
     ctx.stroke();
-
-    ctx.fillStyle = '#fef08a';
-    ctx.font = '800 18px Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('AUTEL', ARENA.ALTAR_X, ARENA.ALTAR_Y);
 
     const edgeD = Math.max(0, RulesEngine.getEdgeDistanceBetweenHeroes(state));
     ctx.fillStyle = 'rgba(226, 232, 240, 0.45)';
