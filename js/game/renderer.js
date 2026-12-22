@@ -1,58 +1,8 @@
-// Rendu 2D de l'arène : lit le terrain équipé et les couleurs de skins
+// Rendu 2D de l'arène : lit le terrain équipé, les skins et les portraits ronds des héros
 import { ARENA } from './constants.js';
-import { Geometry } from './geometry.js';
 import { RulesEngine } from './rulesEngine.js';
-import { getTerrainById, getSkinById } from '../data/shopItems.js';
-// ... existing code ...
 import { HERO_DEFS } from '../data/heroes.js';
 import { getTerrainById, getSkinById } from '../data/shopItems.js';
-
-export class ArenaRenderer {
-  constructor(canvas, options = {}) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
-    this.terrain = getTerrainById(options.terrainId);
-    this.p1Skin = getSkinById('magicien', options.p1SkinId);
-    this.p2Skin = getSkinById('assassin', options.p2SkinId);
-
-    // Préchargement des images des 4 héros
-    this.heroImages = {};
-    Object.values(HERO_DEFS).forEach(h => {
-      if (h.image) {
-        const img = new Image();
-        img.src = h.image;
-        this.heroImages[h.id] = img;
-      }
-    });
-    // ... existing code ...
-  }
-
-  // ... existing code ...
-
-  drawHeroToken(hero, pos, isP1) {
-    const ctx = this.ctx;
-    const x = pos.x;
-    const y = pos.y;
-    const r = hero.r;
-
-    // ... existing code ...
-
-    // Portrait arrondi découpé dans le cercle du jeton (glyphe en secours)
-    const img = this.heroImages[hero.classId];
-    if (img && img.complete && img.naturalWidth > 0) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(x, y, r - 2, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
-      ctx.restore();
-    } else {
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '700 42px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(HERO_DEFS[hero.classId].glyph, x, y + 2);
-    }
 
 export class ArenaRenderer {
   constructor(canvas, options = {}) {
@@ -61,6 +11,17 @@ export class ArenaRenderer {
     this.terrain = getTerrainById(options.terrainId || 'default');
     this.p1SkinId = options.p1SkinId || 'default';
     this.p2SkinId = options.p2SkinId || 'default';
+
+    // Préchargement des portraits des 4 héros
+    this.heroImages = {};
+    Object.values(HERO_DEFS).forEach(h => {
+      if (h.image) {
+        const img = new Image();
+        img.src = h.image;
+        this.heroImages[h.id] = img;
+      }
+    });
+
     this.visual = {
       p1: { x: ARENA.EQUIL_P1_X, y: ARENA.EQUIL_HERO_Y },
       p2: { x: ARENA.EQUIL_P2_X, y: ARENA.EQUIL_HERO_Y },
@@ -190,11 +151,22 @@ export class ArenaRenderer {
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 42px Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(RulesEngine.getHeroDef(hero).glyph, x, y + 2);
+    // Portrait arrondi découpé dans le cercle du jeton (glyphe en secours)
+    const img = this.heroImages[hero.classId];
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, r - 2, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 42px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(RulesEngine.getHeroDef(hero).glyph, x, y + 2);
+    }
 
     ctx.strokeStyle = skin?.ring || (isP1 ? '#fef08a' : '#fca5a5');
     ctx.lineWidth = 4;
