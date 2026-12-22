@@ -23,8 +23,14 @@ export function renderHomeScreen(container, store, actions) {
       <!-- Héros équipé -->
       <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
-          <div class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl border border-amber-400/40 bg-slate-950 shrink-0">
-            ${hero ? hero.glyph : '🔒'}
+          <div class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl border border-amber-400/40 bg-slate-950 shrink-0 overflow-hidden">
+            ${
+              hero
+                ? hero.image
+                  ? `<img src="${hero.image}" alt="${hero.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-full h-full object-cover" /><span style="display:none">${hero.glyph}</span>`
+                  : hero.glyph
+                : '🔒'
+            }
           </div>
           <div class="min-w-0">
             <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Héros équipé</div>
