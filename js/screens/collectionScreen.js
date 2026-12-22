@@ -27,9 +27,13 @@ export function renderCollectionScreen(container, store, actions) {
             <button data-inspect-hero="${h.id}" class="inspect-btn hud-btn p-2 rounded-xl border flex flex-col items-center gap-1 ${
               active ? 'border-amber-400 bg-amber-400/15' : 'border-slate-800 bg-slate-900/75'
             } ${unlocked ? '' : 'opacity-55'}">
-              ${unlocked
-  ? `<img src="${h.image}" alt="${h.name}" class="w-10 h-10 rounded-full object-cover border border-amber-400/50" />`
-  : `<span class="text-xl">🔒</span>`}
+              ${
+                unlocked
+                  ? h.image
+                    ? `<img src="${h.image}" alt="${h.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-10 h-10 rounded-full object-cover border border-amber-400/50" /><span style="display:none" class="w-10 h-10 rounded-full bg-slate-950 border border-amber-400/40 items-center justify-center text-xl">${h.glyph}</span>`
+                    : `<span class="w-10 h-10 rounded-full bg-slate-950 border border-amber-400/40 flex items-center justify-center text-xl">${h.glyph}</span>`
+                  : `<span class="w-10 h-10 flex items-center justify-center text-xl">🔒</span>`
+              }
               <span class="text-[10px] font-bold text-white truncate w-full text-center">${h.name}</span>
             </button>
           `;
@@ -51,9 +55,13 @@ export function renderCollectionScreen(container, store, actions) {
         </div>
 
         <!-- Conteneur prêt pour Three.js / model-viewer (.glb) -->
-        <div id="hero-3d-viewport" class="w-full h-32 rounded-xl border border-slate-800 flex flex-col items-center justify-center relative" style="background:${hero.bgGrad};">
-          <div class="text-5xl">${hero.glyph}</div>
-          <div class="text-[10px] text-slate-200/80 mt-1">Aperçu 3D (prêt pour .glb)</div>
+        <div id="hero-3d-viewport" class="w-full h-36 rounded-xl border border-slate-800 flex flex-col items-center justify-center relative gap-1" style="background:${hero.bgGrad};">
+          ${
+            hero.image
+              ? `<img src="${hero.image}" alt="${hero.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" class="w-24 h-24 rounded-2xl object-cover border border-amber-400/40 shadow-lg" /><div style="display:none" class="text-5xl">${hero.glyph}</div>`
+              : `<div class="text-5xl">${hero.glyph}</div>`
+          }
+          <div class="text-[10px] text-slate-200/80 mt-0.5">Aperçu 3D (prêt pour .glb)</div>
         </div>
 
         <!-- Skins du héros -->
