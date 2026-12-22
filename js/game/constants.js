@@ -8,8 +8,8 @@ export const ARENA = {
   EQUIL_HERO_Y: 1400 * 0.17 + (900 * 0.68) * Math.sqrt(3) / 2,
   ALTAR_X: 900 * 0.5,
   ALTAR_Y: 1400 * 0.17,
-  ALTAR_R: 72,
-  HERO_R: 46,
+  ALTAR_R: 84,
+  HERO_R: 60,
   MARGIN: 20,
   RANGE_EPS: 2,
   // Distances proportionnelles à la largeur W (bord-à-bord)
