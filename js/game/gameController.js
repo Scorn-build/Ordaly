@@ -69,7 +69,7 @@ export class GameController {
         </div>
       </header>
       <main id="arena-wrapper"><canvas id="game-canvas"></canvas></main>
-      <footer class="hud-panel border border-slate-800/80 px-2.5 pt-2.5 pb-3 mb-1 z-20 rounded-2xl shadow-2xl">
+      <footer class="hud-panel border border-slate-800/80 px-2.5 py-2.5 mb-1 z-20 rounded-2xl shadow-2xl h-[112px] shrink-0 flex flex-col justify-center">
         <div id="hud-move-controls" class="flex items-center gap-2">
           <button id="btn-mode-walk" class="hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-amber-400/20 border-amber-400 text-amber-200">MARCHE (D1)</button>
           <button id="btn-mode-run" class="hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700 text-slate-300">COURSE (D2)</button>
@@ -78,8 +78,8 @@ export class GameController {
         <div id="hud-action-controls" class="hidden flex-col gap-2">
           <div id="action-skills-grid" class="flex flex-col gap-1.5"></div>
           <div class="flex items-center gap-2">
-            <button id="btn-confirm-action" class="hud-btn flex-1 py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs" disabled>UTILISER</button>
-            <button id="btn-pass-turn" class="hud-btn py-2.5 px-4 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 font-bold text-xs">PASSER</button>
+            <button id="btn-confirm-action" class="hud-btn flex-1 py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs" disabled>UTILISER</button>
+            <button id="btn-pass-turn" class="hud-btn py-2 px-4 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 font-bold text-xs">PASSER</button>
           </div>
         </div>
         <div id="hud-ai-wait" class="hidden items-center justify-center py-3 text-xs font-semibold text-red-300">L'IA (P2) joue…</div>
