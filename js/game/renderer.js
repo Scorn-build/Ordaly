@@ -58,16 +58,6 @@ export class ArenaRenderer {
     this.scaleX = cssW / ARENA.W;
     this.scaleY = cssH / ARENA.H;
   }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.style.width = `${Math.floor(cssW)}px`;
-    this.canvas.style.height = `${Math.floor(cssH)}px`;
-    this.canvas.width = Math.floor(cssW * dpr);
-    this.canvas.height = Math.floor(cssH * dpr);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const scale = Math.min(cssW / ARENA.W, cssH / ARENA.H);
-    this.scaleX = scale;
-    this.scaleY = scale;
-  }
 
   clientToArena(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
@@ -380,4 +370,4 @@ export class ArenaRenderer {
 
     ctx.restore();
   }
-} 
+}
