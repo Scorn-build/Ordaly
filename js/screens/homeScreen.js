@@ -14,9 +14,15 @@ export function renderHomeScreen(container, store, actions) {
           <div class="text-[10px] uppercase tracking-widest text-amber-300 font-bold">Ordaly</div>
           <div class="text-lg font-black text-white leading-tight">Quartier Général</div>
         </div>
-        <div class="flex items-center gap-2 bg-amber-400/15 border border-amber-400/40 rounded-xl px-3 py-1.5">
-          <span class="text-sm">🪙</span>
-          <span class="text-xs font-black text-amber-200">${store.coins ?? 0}</span>
+        <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1.5 bg-amber-400/15 border border-amber-400/40 rounded-xl px-2.5 py-1.5">
+            <span class="text-xs">🪙</span>
+            <span class="text-xs font-black text-amber-200">${store.coins ?? 0}</span>
+          </div>
+          <div class="flex items-center gap-1.5 bg-cyan-400/15 border border-cyan-400/40 rounded-xl px-2.5 py-1.5">
+            <span class="text-xs">💎</span>
+            <span class="text-xs font-black text-cyan-200">${store.credits ?? 0}</span>
+          </div>
         </div>
       </div>
 
@@ -44,69 +50,69 @@ export function renderHomeScreen(container, store, actions) {
       </div>
 
       <!-- Modes de jeu -->
-      <div class="flex flex-col gap-2">
-        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Choisir un mode de jeu</div>
-        <div class="grid grid-cols-1 gap-2">
-          ${GAME_MODES.map(mode => {
-            const isSelected = selectedMode === mode.id;
-            return `
-              <button
-                data-mode-id="${mode.id}"
-                ${mode.enabled ? '' : 'disabled'}
-                class="mode-select-btn hud-btn w-full text-left p-3 rounded-xl border flex items-center justify-between gap-3 ${
-                  isSelected && mode.enabled
-                    ? 'border-amber-400 bg-amber-400/15'
-                    : 'border-slate-800 bg-slate-900/75'
-                }"
-              >
-                <div class="flex items-center gap-3 min-w-0">
-                  <span class="text-xl shrink-0">${mode.icon}</span>
-                  <div class="min-w-0">
-                    <div class="text-xs font-black text-white truncate">${mode.name}</div>
-                    <div class="text-[11px] text-slate-400 truncate">${mode.subtitle}</div>
-                  </div>
-                </div>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                  mode.enabled
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                    : 'bg-slate-800 text-slate-400 border border-slate-700'
-                }">
-                  ${mode.badge}
-                </span>
-              </button>
-            `;
-          }).join('')}
-        </div>
-      </div>
-
-      <!-- Bouton Guide simple -->
-      <button id="btn-open-guide" class="hud-btn w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-400/40 text-xs font-bold text-cyan-200 flex items-center justify-center gap-2">
-        <span>📖</span>
-        <span>Guide — Comment jouer simplement</span>
-      </button>
-
-      <!-- Bouton Lancer (ouvre d'abord l'écran de chargement VS) -->
-      <button
-        id="btn-launch-match"
-        ${hero ? '' : 'disabled'}
-        class="hud-btn btn-primary-glow mt-auto w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-sm tracking-wider uppercase border border-amber-200"
-      >
-        ${hero ? 'JOUER' : 'DÉBLOQUEZ UN HÉROS'}
-      </button>
-    </div>
-
-    <!-- Modale Guide -->
-    <div id="guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
-      <div class="w-full max-w-md bg-[#0f141e] border border-slate-700 rounded-2xl p-5 flex flex-col gap-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-base font-black text-white">Guide rapide — Ordaly</h3>
+    <!-- Modale Guide avec vrais boutons -->
+    <div id="guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 backdrop-blur-sm p-4">
+      <div class="w-full max-w-md max-h-[82vh] bg-[#0f141e] border border-slate-700 rounded-2xl p-4 flex flex-col gap-3 overflow-y-auto">
+        <div class="flex items-center justify-between sticky top-0 bg-[#0f141e] pb-2 border-b border-slate-800">
+          <h3 class="text-base font-black text-white flex items-center gap-2"><span>📖</span><span>Guide officiel — Ordaly</span></h3>
           <button id="btn-close-guide" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200">Fermer</button>
         </div>
-        <div class="text-xs text-slate-300 space-y-2 leading-relaxed">
-          <p><strong class="text-amber-300">1. Déplacement :</strong> Glissez depuis votre jeton en <em>Marche (D1)</em> ou <em>Course (D2)</em>. La Course empêche les attaques ce tour-ci.</p>
-          <p><strong class="text-cyan-300">2. Combat :</strong> Touchez l'adversaire pour lui voler des gemmes ou briser ses boucliers.</p>
-          <p><strong class="text-purple-300">3. Autel :</strong> Recharger vos compétences en passant sur l'Autel. Avec <strong>3 gemmes</strong> sur l'Autel, vous gagnez.</p>
-          <p><strong class="text-red-300">4. Élimination :</strong> Si l'adversaire n'a plus de gemme ni de bouclier, vous gagnez aussi.</p>
+
+        <!-- 1. Objectif -->
+        <div class="rounded-xl bg-slate-900/80 border border-amber-400/30 p-3 flex flex-col gap-1.5">
+          <div class="text-xs font-black text-amber-300 uppercase tracking-wide">🎯 Comment gagner ?</div>
+          <p class="text-[11px] text-slate-200 leading-relaxed">
+            Il existe <strong>2 façons</strong> de remporter le duel :
+          </p>
+          <ul class="text-[11px] text-slate-300 space-y-1 list-disc pl-4">
+            <li><strong class="text-amber-200">Victoire par l'Autel :</strong> posséder <strong>3 gemmes</strong> et toucher l'Autel en haut de l'arène.</li>
+            <li><strong class="text-red-300">Victoire par KO :</strong> attaquer l'ennemi quand il n'a plus aucune gemme ni bouclier.</li>
+          </ul>
+        </div>
+
+        <!-- 2. Déplacement -->
+        <div class="rounded-xl bg-slate-900/80 border border-slate-700/80 p-3 flex flex-col gap-2">
+          <div class="text-xs font-black text-sky-300 uppercase tracking-wide">1. Phase de déplacement</div>
+          <div class="flex items-center gap-1.5 pointer-events-none">
+            <span class="flex-1 text-center py-1.5 rounded-lg border text-[10px] font-bold bg-amber-400/20 border-amber-400 text-amber-200">MARCHE</span>
+            <span class="flex-1 text-center py-1.5 rounded-lg border text-[10px] font-bold bg-sky-400/20 border-sky-400 text-sky-200">COURSE</span>
+            <span class="flex-1 text-center py-1.5 rounded-lg bg-amber-400 text-slate-950 font-black text-[10px]">VALIDER</span>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            Glissez votre doigt sur l'arène pour placer votre jeton, puis appuyez sur <strong class="text-amber-200">VALIDER</strong>.
+            La <strong>Course</strong> vous permet d'aller beaucoup plus loin, mais vous empêche d'utiliser une attaque ou un sort offensif ce tour-ci.
+          </p>
+        </div>
+
+        <!-- 3. Combat & Actions -->
+        <div class="rounded-xl bg-slate-900/80 border border-slate-700/80 p-3 flex flex-col gap-2">
+          <div class="text-xs font-black text-cyan-300 uppercase tracking-wide">2. Phase d'action</div>
+          <div class="flex items-center gap-1.5 pointer-events-none">
+            <span class="px-2.5 py-1.5 rounded-lg border border-amber-500/60 bg-amber-500/15 text-amber-200 text-[10px] font-black">⚔️ Attaque</span>
+            <span class="flex-1 text-center py-1.5 rounded-lg bg-cyan-400 text-slate-950 font-black text-[10px]">UTILISER</span>
+            <span class="px-2.5 py-1.5 rounded-lg bg-slate-950/60 border border-slate-500/60 text-slate-100 font-bold text-[10px]">PASSER</span>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            Vous pouvez enchaîner <strong>1 Attaque de base + 1 Compétence</strong> par tour.
+            Les petits <strong>ronds</strong> sous votre nom indiquent les compétences prêtes. Passer sur l'<strong>Autel</strong> les recharge !
+          </p>
+        </div>
+
+        <!-- 4. Outils utiles en jeu -->
+        <div class="rounded-xl bg-slate-900/80 border border-slate-700/80 p-3 flex flex-col gap-2">
+          <div class="text-xs font-black text-purple-300 uppercase tracking-wide">3. Outils en arène</div>
+          <div class="flex items-center gap-2 text-[11px] text-slate-300">
+            <span class="text-[10px] font-semibold text-slate-200 bg-slate-950 border border-slate-700 rounded px-2 py-0.5 shrink-0">142 px</span>
+            <span>Distance exacte bord-à-bord entre vous et l'ennemi.</span>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-slate-300">
+            <span class="w-6 h-6 rounded-full bg-slate-950 border border-white/25 text-white text-[11px] font-black italic flex items-center justify-center shrink-0">i</span>
+            <span>Appuyez sur ce bouton après avoir choisi un sort pour lire son effet.</span>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-slate-300">
+            <span class="w-6 h-6 rounded-lg bg-slate-950 border border-slate-600 text-xs flex items-center justify-center shrink-0">⚔️</span>
+            <span>Ouvre le journal des dernières actions (Mouvement, Attaque, Compétence).</span>
+          </div>
         </div>
       </div>
     </div>
