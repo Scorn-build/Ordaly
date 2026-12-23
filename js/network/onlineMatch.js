@@ -15,12 +15,12 @@ import {
 // TODO: Remplace ce bloc par la config de ton projet sur https://console.firebase.google.com/
 const firebaseConfig = {
   apiKey: 'VOTRE_API_KEY',
-  authDomain: 'VOTRE_PROJET.firebaseapp.com',
-  databaseURL: 'https://VOTRE_PROJET-default-rtdb.europe-west1.firebasedatabase.app',
-  projectId: 'VOTRE_PROJET',
-  storageBucket: 'VOTRE_PROJET.appspot.com',
-  messagingSenderId: '000000000000',
-  appId: '1:000000000000:web:000000000000',
+  authDomain: 'ordaly-4b876.firebaseapp.com',
+  databaseURL: 'https://ordaly-4b876-default-rtdb.firebaseio.com',
+  projectId: 'ordaly-4b876',
+  storageBucket: 'ordaly-4b876.appspot.com',
+  messagingSenderId: 'VOTRE_MESSAGING_SENDER_ID',
+  appId: 'VOTRE_APP_ID',
 };
 
 let db = null;
