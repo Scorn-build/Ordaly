@@ -81,11 +81,6 @@ export class GameController {
     return this.isOnline ? this.state.activePlayer === this.myRole : this.state.activePlayer === 'p1';
   }
 
-  destroy() {
-    if (this.aiTimer) clearTimeout(this.aiTimer);
-    if (this.rafId) cancelAnimationFrame(this.rafId);
-  }
-
   mountHTML() {
     this.root.innerHTML = `
       <div class="relative w-full h-full overflow-hidden">
