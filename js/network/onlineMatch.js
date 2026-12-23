@@ -19,8 +19,9 @@ const firebaseConfig = {
   databaseURL: 'https://ordaly-4b876-default-rtdb.firebaseio.com',
   projectId: 'ordaly-4b876',
   storageBucket: 'ordaly-4b876.firebasestorage.app',
-  messagingSenderId: 'VOTRE_MESSAGING_SENDER_ID',
-  appId: 'VOTRE_APP_ID',
+  messagingSenderId: '411148327924',
+  appId: '1:411148327924:web:0954a1a8c450336d82f7a1',
+  measurementId: 'G-8TJZW8F1D2',
 };
 
 let db = null;
