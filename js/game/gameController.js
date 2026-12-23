@@ -338,11 +338,18 @@ export class GameController {
       if (cat === 'Compétence') return 'bg-purple-500/20 text-purple-200 border-purple-400/40';
       return 'bg-sky-500/20 text-sky-200 border-sky-400/40';
     };
+    const labelWho = (who) => {
+      const isMe = who === this.myRole;
+      if (this.isOnline) {
+        return isMe ? `Vous (${who.toUpperCase()})` : `Adversaire (${who.toUpperCase()})`;
+      }
+      return who === 'p1' ? 'Vous (P1)' : 'Ennemi (IA)';
+    };
     list.innerHTML = history.map(item => `
-      <div class="rounded-xl border ${item.who === 'p1' ? 'border-amber-400/30 bg-amber-400/5' : 'border-red-400/30 bg-red-400/5'} px-2.5 py-1.5 flex flex-col gap-0.5">
+      <div class="rounded-xl border ${item.who === this.myRole ? 'border-amber-400/30 bg-amber-400/5' : 'border-red-400/30 bg-red-400/5'} px-2.5 py-1.5 flex flex-col gap-0.5">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[10px] font-black ${item.who === 'p1' ? 'text-amber-300' : 'text-red-300'}">
-            T${item.turn} • ${item.who === 'p1' ? 'Vous (P1)' : 'Ennemi (IA)'}
+          <span class="text-[10px] font-black ${item.who === this.myRole ? 'text-amber-300' : 'text-red-300'}">
+            T${item.turn} • ${labelWho(item.who)}
           </span>
           <span class="text-[9px] font-bold px-1.5 py-0.5 rounded border ${catStyle(item.category)}">${item.category}</span>
         </div>
@@ -490,7 +497,11 @@ export class GameController {
     }
 
     const renderGems = (el, h, cls) => {
-      el.innerHTML = Array.from({ length: Math.max(h.gems, 0) }, (_, i) => `<div class="gem-diamond ${cls} ${i < h.shields ? 'gem-shielded' : ''}"></div>`).join('') || `<div class="gem-diamond gem-empty"></div>`;
+      el.innerHTML = Array.from({ length: Math.max(h.gems, 0) }, (_, i) => {
+        const shieldCls = i < h.shields ? 'gem-shielded' : '';
+        const drainCls = (h.drained || h.drainStage > 0) && i === h.gems - 1 ? 'gem-drained' : '';
+        return `<div class="gem-diamond ${cls} ${shieldCls} ${drainCls}"></div>`;
+      }).join('') || `<div class="gem-diamond gem-empty"></div>`;
     };
     renderGems(this.root.querySelector('#p1-gems'), p1, 'gem-p1');
     renderGems(this.root.querySelector('#p2-gems'), p2, 'gem-p2');
