@@ -25,6 +25,7 @@ export const RulesEngine = {
       skillUsedThisTurn: false,
       winner: null,
       winCause: null,
+      history: [], // Journal structuré : { turn, who, category, text }
       lastLog:
         firstPlayer === 'p1'
           ? 'Pile ou face gagné ! Glissez depuis votre jeton pour vous déplacer.'
@@ -42,6 +43,8 @@ export const RulesEngine = {
           skillsSpentForever: [false, false, false],
           trapped: false,
           onAltar: false,
+          drained: false,
+          drainStage: 0, // 0 = en attente, 1 = gemme affaiblie (se brise au prochain tour)
         },
         p2: {
           id: 'p2',
@@ -55,9 +58,22 @@ export const RulesEngine = {
           skillsSpentForever: [false, false, false],
           trapped: false,
           onAltar: false,
+          drained: false,
+          drainStage: 0,
         },
       },
     };
+  },
+
+  addLog(state, who, category, text) {
+    if (!Array.isArray(state.history)) state.history = [];
+    state.history.unshift({
+      turn: state.turn,
+      who, // 'p1' | 'p2'
+      category, // 'Mouvement' | 'Attaque' | 'Compétence'
+      text,
+    });
+    if (state.history.length > 40) state.history.pop();
   },
 
   getOpponentId(playerId) {
@@ -143,7 +159,9 @@ export const RulesEngine = {
     hero.onAltar = nowOnAltar;
     state.phase = 'action';
     const who = playerId === 'p1' ? 'P1' : 'IA';
-    state.lastLog = `${who} : ${mode === 'run' ? 'Course (D2)' : 'Marche (D1)'}${recharged ? ' • Compétences rechargées !' : ''}`;
+    const text = `${mode === 'run' ? 'Course' : 'Marche'}${recharged ? ' • Compétences rechargées !' : ''}`;
+    state.lastLog = `${who} : ${text}`;
+    this.addLog(state, playerId, 'Mouvement', text);
     const won = this.checkWinConditions(state);
     return { from: { x: prevX, y: prevY }, to: { x: hero.x, y: hero.y }, recharged, won };
   },
@@ -174,12 +192,14 @@ export const RulesEngine = {
     state.baseAttackUsedThisTurn = true;
     const result = this.resolveSingleHit(state, playerId, oppId);
     const who = playerId === 'p1' ? 'P1' : 'IA';
-    state.lastLog =
+    const detail =
       result.type === 'shield_broken'
-        ? `${who} utilise ${def.baseAttack.name} : bouclier brisé !`
+        ? `${def.baseAttack.name} : bouclier brisé !`
         : result.type === 'gem_stolen'
-          ? `${who} utilise ${def.baseAttack.name} : 1 gemme volée !`
-          : `${who} élimine son adversaire avec ${def.baseAttack.name} !`;
+          ? `${def.baseAttack.name} : 1 gemme volée !`
+          : `${def.baseAttack.name} : élimination !`;
+    state.lastLog = `${who} : ${detail}`;
+    this.addLog(state, playerId, 'Attaque', detail);
     return [result];
   },
 
@@ -195,33 +215,48 @@ export const RulesEngine = {
     if (skill.oncePerGame) hero.skillsSpentForever[skillIndex] = true;
     const events = [];
 
-    if (skill.id === 'rayon_noir' || skill.id === 'drain_de_vie') {
+    if (skill.id === 'drain_de_vie') {
+      opp.drained = true;
+      opp.drainStage = 1;
+      const detail = `Drain de vie ! Gemme infectée (affaiblie au tour 1, brisée au tour 2).`;
+      state.lastLog = `${who} : ${detail}`;
+      this.addLog(state, playerId, 'Compétence', detail);
+    } else if (skill.id === 'rayon_noir') {
       const res = this.resolveSingleHit(state, playerId, oppId);
       events.push(res);
-      state.lastLog = `${who} : ${skill.name} (${res.type === 'shield_broken' ? 'bouclier brisé' : res.type === 'gem_stolen' ? '1 gemme volée' : 'élimination'}) !`;
+      const detail = `Rayon Noir (${res.type === 'shield_broken' ? 'bouclier brisé' : res.type === 'gem_stolen' ? '1 gemme volée' : 'élimination'}) !`;
+      state.lastLog = `${who} : ${detail}`;
+      this.addLog(state, playerId, 'Compétence', detail);
     } else if (skill.id === 'double_dagues') {
       events.push(this.resolveSingleHit(state, playerId, oppId));
       if (state.phase !== 'ended') events.push(this.resolveSingleHit(state, playerId, oppId));
       state.lastLog = `${who} : Double Dagues !`;
+      this.addLog(state, playerId, 'Compétence', 'Double Dagues (2 coups)');
     } else if (skill.id === 'cage_obscure' || skill.id === 'coup_de_tete') {
       opp.trapped = true;
       events.push({ type: 'cage', defenderId: oppId });
       if (skill.id === 'coup_de_tete') events.push(this.resolveSingleHit(state, playerId, oppId));
-      state.lastLog = `${who} : ${skill.name} bloque le déplacement adverse !`;
+      const detail = `${skill.name} bloque le déplacement adverse !`;
+      state.lastLog = `${who} : ${detail}`;
+      this.addLog(state, playerId, 'Compétence', detail);
     } else if (skill.id === 'concentration' || skill.id === 'renforcement') {
       if (hero.shields < hero.gems) hero.shields += 1;
       events.push({ type: 'shield_add', playerId });
-      state.lastLog = `${who} active ${skill.name} (+1 bouclier).`;
+      const detail = `${skill.name} (+1 bouclier).`;
+      state.lastLog = `${who} : ${detail}`;
+      this.addLog(state, playerId, 'Compétence', detail);
     } else if (skill.id === 'fureur') {
       if (opp.shields > 0) {
         opp.shields -= 1;
         events.push({ type: 'shield_broken', attackerId: playerId, defenderId: oppId });
         state.lastLog = `${who} : Fureur brise 1 bouclier ennemi !`;
+        this.addLog(state, playerId, 'Compétence', 'Fureur brise 1 bouclier');
       } else if (opp.gems > 0) {
         opp.gems -= 1;
         if (opp.shields > opp.gems) opp.shields = opp.gems;
         events.push({ type: 'gem_destroyed', attackerId: playerId, defenderId: oppId });
         state.lastLog = `${who} : Fureur détruit 1 gemme ennemie !`;
+        this.addLog(state, playerId, 'Compétence', 'Fureur détruit 1 gemme');
       } else {
         state.winner = playerId;
         state.winCause = 'Élimination';
@@ -240,6 +275,7 @@ export const RulesEngine = {
       opp.onAltar = Geometry.isTouchingAltar(opp);
       events.push({ type: 'swap', playerId, defenderId: oppId });
       state.lastLog = `${who} : Transfert échange les positions !`;
+      this.addLog(state, playerId, 'Compétence', 'Transfert (échange de positions)');
       this.checkWinConditions(state);
     } else if (skill.id === 'pas_du_vide') {
       const wasOnAltar = Boolean(hero.onAltar);
@@ -255,6 +291,7 @@ export const RulesEngine = {
       hero.onAltar = nowOnAltar;
       events.push({ type: 'dash', playerId, from, to: { x: hero.x, y: hero.y } });
       state.lastLog = `${who} : Pas du vide !`;
+      this.addLog(state, playerId, 'Compétence', 'Pas du vide (bond)');
       this.checkWinConditions(state);
     }
 
@@ -262,7 +299,9 @@ export const RulesEngine = {
   },
 
   startNextTurn(state) {
-    if (state.phase === 'ended') return;
+    if (state.phase === 'ended') return [];
+    const events = [];
+    const opp = state.activePlayer;
     const next = this.getOpponentId(state.activePlayer);
     state.activePlayer = next;
     if (next === 'p1') state.turn += 1;
@@ -273,6 +312,29 @@ export const RulesEngine = {
     state.moveMode = 'walk';
 
     const activeHero = state.heroes[next];
+    // Drain de vie de l'Occultiste : tour 1 affaiblit, tour 2 brise la gemme puis contamine la suivante
+    if (activeHero.drained) {
+      if (activeHero.drainStage === 1) {
+        const res = this.resolveSingleHit(state, opp, next);
+        events.push(res);
+        activeHero.drainStage = 0;
+        const msg =
+          res.type === 'shield_broken'
+            ? 'Drain de vie brise 1 bouclier !'
+            : res.type === 'gem_stolen'
+              ? 'Drain de vie brise et vole 1 gemme !'
+              : 'Drain de vie élimine la cible !';
+        state.lastLog = msg;
+        this.addLog(state, opp, 'Compétence', msg);
+        if (state.phase === 'ended') return events;
+      } else {
+        activeHero.drainStage = 1;
+        const msg = `Drain de vie infecte et affaiblit la prochaine gemme de ${next === 'p1' ? 'P1' : 'IA'}.`;
+        state.lastLog = msg;
+        this.addLog(state, opp, 'Compétence', msg);
+      }
+    }
+
     if (activeHero.trapped) {
       activeHero.trapped = false;
       state.trappedThisTurn = true;
@@ -282,5 +344,6 @@ export const RulesEngine = {
       state.phase = 'move';
       state.lastLog = next === 'p1' ? 'Votre tour — glissez depuis votre jeton.' : 'Tour de l’IA (P2)…';
     }
+    return events;
   },
 };
