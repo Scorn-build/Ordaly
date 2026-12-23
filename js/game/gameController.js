@@ -46,7 +46,7 @@ export class GameController {
       <div class="relative w-full h-full overflow-hidden">
         <!-- Arène plein écran en arrière-plan -->
         <main id="arena-wrapper" class="absolute inset-0 w-full h-full flex items-center justify-center p-0">
-          <canvas id="game-canvas" class="w-full h-full block"></canvas>
+          <canvas id="game-canvas" class="w-full h-full block" style="border:none;box-shadow:none;border-radius:0;"></canvas>
         </main>
 
         <!-- HUD du haut flottant, quasi transparent -->
@@ -76,8 +76,8 @@ export class GameController {
           </div>
         </header>
 
-        <!-- Boutons du bas flottants SANS conteneur ni fond -->
-        <footer class="absolute bottom-0 left-0 right-0 px-2.5 pb-3 pt-2 z-20 flex flex-col justify-end pointer-events-none">
+        <!-- Boutons du bas flottants avec dégradé noir pour fondre le terrain -->
+        <footer class="absolute bottom-0 left-0 right-0 px-2.5 pb-3 pt-10 z-20 flex flex-col justify-end pointer-events-none bg-gradient-to-t from-[#06080d] via-[#06080d]/80 to-transparent">
           <div id="hud-move-controls" class="flex items-center gap-2 pointer-events-auto">
             <button id="btn-mode-walk" class="hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-amber-400/25 border-amber-400 text-amber-100 backdrop-blur-sm shadow-lg">MARCHE (D1)</button>
             <button id="btn-mode-run" class="hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-slate-950/55 border-slate-500/60 text-slate-100 backdrop-blur-sm shadow-lg">COURSE (D2)</button>
