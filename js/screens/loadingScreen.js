@@ -19,13 +19,13 @@ export function renderLoadingScreen(container, matchConfig, onComplete) {
         <div class="absolute -right-24 top-1/4 w-72 h-72 rounded-full blur-[90px] opacity-35" style="background:${p2Skin.accent};"></div>
       </div>
 
-      <!-- Arrière-plan : les 2 héros en TRÈS GRAND format, derrière tous les textes -->
+      <!-- Arrière-plan : les 2 héros en grand format, légèrement resserrés au centre -->
       <div class="absolute inset-0 flex items-center justify-between pointer-events-none select-none overflow-hidden">
         <!-- Joueur 1 : effet miroir horizontal (scaleX(-1)) orienté vers la droite -->
         <div class="w-1/2 h-full flex items-center justify-center">
           ${
             p1Src
-              ? `<img id="vs-img-p1" src="${p1Src}" alt="${p1Def.name}" style="transform: scaleX(-1) scale(2.35) translateX(18%) translateY(-4%); transform-origin: center center;" onerror="this.style.display='none';" class="w-full h-full object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]" />`
+              ? `<img id="vs-img-p1" src="${p1Src}" alt="${p1Def.name}" style="transform: scaleX(-1) scale(1.95) translateX(24%) translateY(-2%); transform-origin: center center;" onerror="this.style.display='none';" class="w-full h-full object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]" />`
               : ''
           }
         </div>
@@ -33,7 +33,7 @@ export function renderLoadingScreen(container, matchConfig, onComplete) {
         <div class="w-1/2 h-full flex items-center justify-center">
           ${
             p2Src
-              ? `<img id="vs-img-p2" src="${p2Src}" alt="${p2Def.name}" style="transform: scale(2.35) translateX(18%) translateY(-4%); transform-origin: center center;" onerror="this.style.display='none';" class="w-full h-full object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]" />`
+              ? `<img id="vs-img-p2" src="${p2Src}" alt="${p2Def.name}" style="transform: scale(1.95) translateX(24%) translateY(-2%); transform-origin: center center;" onerror="this.style.display='none';" class="w-full h-full object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]" />`
               : ''
           }
         </div>
@@ -52,11 +52,11 @@ export function renderLoadingScreen(container, matchConfig, onComplete) {
         </div>
       </div>
 
-      <!-- Centre : VS géant stylé + noms/skins remontés et centrés -->
-      <div class="relative z-10 w-full flex flex-col items-center justify-center gap-3 pointer-events-none -mt-10">
-        <div class="relative flex items-center justify-center">
+      <!-- Centre : VS complet et non coupé + noms/skins remontés et centrés -->
+      <div class="relative z-10 w-full flex flex-col items-center justify-center gap-3 pointer-events-none -mt-8">
+        <div class="relative flex items-center justify-center px-4">
           <div class="w-36 h-36 rounded-full bg-amber-500/20 blur-2xl absolute"></div>
-          <div class="text-8xl font-black italic tracking-tighter bg-gradient-to-b from-yellow-100 via-amber-400 to-orange-600 bg-clip-text text-transparent drop-shadow-[0_8px_22px_rgba(0,0,0,0.95)] select-none">
+          <div class="text-7xl font-black italic tracking-normal pr-3 bg-gradient-to-b from-yellow-100 via-amber-400 to-orange-600 bg-clip-text text-transparent drop-shadow-[0_8px_22px_rgba(0,0,0,0.95)] select-none">
             VS
           </div>
         </div>
