@@ -25,7 +25,15 @@ export class GameController {
 
     const starter = Math.random() < 0.5 ? 'p1' : 'p2';
     this.state = RulesEngine.createInitialState(config.p1HeroId, starter, config.p2HeroId);
-    this.ui = { previewMovePos: null, previewDashPos: null, isDragging: false, selectedAction: null };
+    this.ui = {
+      previewMovePos: null,
+      previewDashPos: null,
+      isSelectingDash: false,
+      isDragging: false,
+      selectedAction: null,
+      showInfo: false,
+      showLogModal: false,
+    };
 
     this.bindEvents();
     this.renderer.resize();
@@ -77,10 +85,42 @@ export class GameController {
         </header>
 
         <!-- Boutons du bas flottants avec dégradé noir pour fondre le terrain -->
-        <footer class="absolute bottom-0 left-0 right-0 px-2.5 pb-3 pt-10 z-20 flex flex-col justify-end pointer-events-none bg-gradient-to-t from-[#06080d] via-[#06080d]/80 to-transparent">
+        <footer class="absolute bottom-0 left-0 right-0 px-2.5 pb-3 pt-10 z-20 flex flex-col justify-end gap-1.5 pointer-events-none bg-gradient-to-t from-[#06080d] via-[#06080d]/80 to-transparent">
+          <!-- Barre discrète au-dessus des boutons : compteur pixels à gauche, info "i" et journal ⚔️ à droite -->
+          <div class="flex items-center justify-between px-0.5 pointer-events-none">
+            <div class="flex items-center gap-1.5 pointer-events-auto">
+              <div id="distance-counter" class="text-[10px] font-semibold text-slate-300/85 bg-slate-950/55 border border-slate-700/60 backdrop-blur-sm rounded-lg px-2 py-0.5">
+                0 px
+              </div>
+              <button
+                id="btn-skill-info"
+                class="hidden w-6 h-6 rounded-full bg-slate-950/60 border border-white/25 text-white/90 text-[11px] font-black italic backdrop-blur-sm items-center justify-center"
+                title="Description du sort"
+              >
+                i
+              </button>
+            </div>
+            <button
+              id="btn-open-log"
+              class="pointer-events-auto w-7 h-7 rounded-lg bg-slate-950/60 border border-slate-600/60 text-sm backdrop-blur-sm flex items-center justify-center shadow"
+              title="Journal des actions"
+            >
+              ⚔️
+            </button>
+          </div>
+
+          <!-- Popover description d'attaque/compétence -->
+          <div id="skill-info-box" class="hidden pointer-events-auto bg-slate-950/90 border border-cyan-400/40 rounded-xl p-2.5 text-left backdrop-blur-md shadow-xl">
+            <div class="flex items-center justify-between gap-2 mb-0.5">
+              <span id="skill-info-title" class="text-xs font-black text-cyan-200"></span>
+              <span id="skill-info-cat" class="text-[9px] font-bold uppercase text-slate-300 bg-slate-800 px-1.5 py-0.5 rounded"></span>
+            </div>
+            <p id="skill-info-desc" class="text-[11px] text-slate-200 leading-snug"></p>
+          </div>
+
           <div id="hud-move-controls" class="flex items-center gap-2 pointer-events-auto">
-            <button id="btn-mode-walk" class="hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-amber-400/25 border-amber-400 text-amber-100 backdrop-blur-sm shadow-lg">MARCHE (D1)</button>
-            <button id="btn-mode-run" class="hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-slate-950/55 border-slate-500/60 text-slate-100 backdrop-blur-sm shadow-lg">COURSE (D2)</button>
+            <button id="btn-mode-walk" class="hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-amber-400/25 border-amber-400 text-amber-100 backdrop-blur-sm shadow-lg">MARCHE</button>
+            <button id="btn-mode-run" class="hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-slate-950/55 border-slate-500/60 text-slate-100 backdrop-blur-sm shadow-lg">COURSE</button>
             <button id="btn-confirm-move" class="hud-btn flex-1 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shadow-lg">VALIDER</button>
           </div>
           <div id="hud-action-controls" class="hidden flex-col gap-2 pointer-events-auto">
@@ -92,6 +132,17 @@ export class GameController {
           </div>
           <div id="hud-ai-wait" class="hidden items-center justify-center py-2 text-xs font-bold text-red-200 drop-shadow">L'IA (P2) joue…</div>
         </footer>
+
+        <!-- Modale Journal des actions (⚔️) -->
+        <div id="log-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+          <div class="w-full max-w-sm max-h-[75vh] bg-[#0f141e] border border-slate-700 rounded-2xl p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-black text-white flex items-center gap-1.5"><span>⚔️</span><span>Journal du duel</span></h3>
+              <button id="btn-close-log" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200">Fermer</button>
+            </div>
+            <div id="log-modal-list" class="flex flex-col gap-1.5 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
 
         <div id="end-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 p-4">
           <div class="w-full max-w-sm bg-[#0f141e] border border-slate-700 rounded-2xl p-6 text-center flex flex-col gap-4">
@@ -134,24 +185,52 @@ export class GameController {
     this.root.querySelector('#btn-pass-turn')?.addEventListener('click', () => {
       if (this.state.activePlayer !== 'p1' || this.state.phase !== 'action') return;
       this.ui.selectedAction = null;
+      this.ui.isSelectingDash = false;
+      this.ui.previewDashPos = null;
+      this.ui.showInfo = false;
       RulesEngine.startNextTurn(this.state);
       this.updateHUD();
       if (this.state.activePlayer === 'p2') this.runAITurn();
     });
 
+    this.root.querySelector('#btn-skill-info')?.addEventListener('click', () => {
+      this.ui.showInfo = !this.ui.showInfo;
+      this.updateHUD();
+    });
+
+    const logModal = this.root.querySelector('#log-modal');
+    this.root.querySelector('#btn-open-log')?.addEventListener('click', () => {
+      this.renderLogModal();
+      logModal.classList.remove('hidden');
+      logModal.classList.add('flex');
+    });
+    this.root.querySelector('#btn-close-log')?.addEventListener('click', () => {
+      logModal.classList.add('hidden');
+      logModal.classList.remove('flex');
+    });
+
     const updatePreview = (e) => {
-      if (this.state.activePlayer !== 'p1' || this.state.phase !== 'move') return;
+      if (this.state.activePlayer !== 'p1') return;
       const pt = this.renderer.clientToArena(e.clientX, e.clientY);
       const p1 = this.state.heroes.p1;
-      this.ui.previewMovePos = Geometry.clampDestination(
-        p1.x, p1.y, pt.x, pt.y,
-        this.state.moveMode === 'run' ? ARENA.D2 : ARENA.D1,
-        p1.r, this.state.heroes.p2
-      );
+      if (this.state.phase === 'move') {
+        this.ui.previewMovePos = Geometry.clampDestination(
+          p1.x, p1.y, pt.x, pt.y,
+          this.state.moveMode === 'run' ? ARENA.D2 : ARENA.D1,
+          p1.r, this.state.heroes.p2
+        );
+      } else if (this.state.phase === 'action' && this.ui.isSelectingDash) {
+        this.ui.previewDashPos = Geometry.clampDestination(
+          p1.x, p1.y, pt.x, pt.y,
+          ARENA.D2,
+          p1.r, this.state.heroes.p2
+        );
+      }
     };
 
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (this.state.activePlayer !== 'p1' || this.state.phase !== 'move') return;
+      if (this.state.activePlayer !== 'p1') return;
+      if (this.state.phase !== 'move' && !this.ui.isSelectingDash) return;
       this.ui.isDragging = true;
       this.canvas.setPointerCapture?.(e.pointerId);
       updatePreview(e);
@@ -164,6 +243,32 @@ export class GameController {
     window.addEventListener('pointercancel', () => { this.ui.isDragging = false; });
   }
 
+  renderLogModal() {
+    const list = this.root.querySelector('#log-modal-list');
+    if (!list) return;
+    const history = this.state.history || [];
+    if (!history.length) {
+      list.innerHTML = `<div class="text-xs text-slate-400 text-center py-6">Aucune action enregistrée pour l'instant.</div>`;
+      return;
+    }
+    const catStyle = (cat) => {
+      if (cat === 'Attaque') return 'bg-amber-500/20 text-amber-200 border-amber-400/40';
+      if (cat === 'Compétence') return 'bg-purple-500/20 text-purple-200 border-purple-400/40';
+      return 'bg-sky-500/20 text-sky-200 border-sky-400/40';
+    };
+    list.innerHTML = history.map(item => `
+      <div class="rounded-xl border ${item.who === 'p1' ? 'border-amber-400/30 bg-amber-400/5' : 'border-red-400/30 bg-red-400/5'} px-2.5 py-1.5 flex flex-col gap-0.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-black ${item.who === 'p1' ? 'text-amber-300' : 'text-red-300'}">
+            T${item.turn} • ${item.who === 'p1' ? 'Vous (P1)' : 'Ennemi (IA)'}
+          </span>
+          <span class="text-[9px] font-bold px-1.5 py-0.5 rounded border ${catStyle(item.category)}">${item.category}</span>
+        </div>
+        <div class="text-[11px] text-slate-200">${item.text}</div>
+      </div>
+    `).join('');
+  }
+
   confirmPlayerAction() {
     if (this.state.activePlayer !== 'p1' || this.state.phase !== 'action' || this.ui.selectedAction === null) return;
     const events =
@@ -172,6 +277,9 @@ export class GameController {
         : RulesEngine.applySkill(this.state, 'p1', this.ui.selectedAction, this.ui.previewDashPos);
     this.triggerFX(events);
     this.ui.selectedAction = null;
+    this.ui.isSelectingDash = false;
+    this.ui.previewDashPos = null;
+    this.ui.showInfo = false;
     this.updateHUD();
     if (this.state.phase === 'ended') this.showEndScreen();
   }
@@ -237,6 +345,44 @@ export class GameController {
     this.root.querySelector('#turn-counter').textContent = s.turn;
     this.root.querySelector('#phase-label').textContent = s.phase === 'move' ? 'DÉPLACEMENT' : s.phase === 'action' ? 'ACTION' : 'FIN';
     this.root.querySelector('#action-log').textContent = s.lastLog;
+
+    // Compteur de pixels entre les deux héros (bord à bord)
+    const distPx = Math.max(0, Math.round(RulesEngine.getEdgeDistanceBetweenHeroes(s)));
+    const distEl = this.root.querySelector('#distance-counter');
+    if (distEl) distEl.textContent = `${distPx} px`;
+
+    // Ronds de compétences restantes
+    const renderPips = (el, h, readyCls) => {
+      if (!el) return;
+      el.innerHTML = h.skillsReady.map(r => `<div class="skill-pip ${r ? readyCls : 'skill-pip-used'}"></div>`).join('');
+    };
+    renderPips(this.root.querySelector('#p1-pips'), p1, 'skill-pip-ready-p1');
+    renderPips(this.root.querySelector('#p2-pips'), p2, 'skill-pip-ready-p2');
+
+    // Bouton "i" et bulle de description
+    const infoBtn = this.root.querySelector('#btn-skill-info');
+    const infoBox = this.root.querySelector('#skill-info-box');
+    const hasSelection = s.phase === 'action' && s.activePlayer === 'p1' && this.ui.selectedAction !== null;
+    if (infoBtn && infoBox) {
+      if (hasSelection) {
+        infoBtn.classList.remove('hidden');
+        infoBtn.classList.add('flex');
+        const def = RulesEngine.getHeroDef(p1);
+        const item = this.ui.selectedAction === 'base' ? def.baseAttack : def.skills[this.ui.selectedAction];
+        if (this.ui.showInfo && item) {
+          infoBox.classList.remove('hidden');
+          this.root.querySelector('#skill-info-title').textContent = item.name;
+          this.root.querySelector('#skill-info-cat').textContent = item.category || 'Action';
+          this.root.querySelector('#skill-info-desc').textContent = item.desc || '';
+        } else {
+          infoBox.classList.add('hidden');
+        }
+      } else {
+        infoBtn.classList.add('hidden');
+        infoBtn.classList.remove('flex');
+        infoBox.classList.add('hidden');
+      }
+    }
 
     const btnWalk = this.root.querySelector('#btn-mode-walk');
     const btnRun = this.root.querySelector('#btn-mode-run');
@@ -308,6 +454,10 @@ export class GameController {
       grid.querySelectorAll('button[data-act]').forEach(btn => {
         btn.addEventListener('click', () => {
           this.ui.selectedAction = btn.dataset.act === 'base' ? 'base' : Number(btn.dataset.act);
+          this.ui.showInfo = false;
+          const skill = this.ui.selectedAction !== 'base' ? def.skills[this.ui.selectedAction] : null;
+          this.ui.isSelectingDash = Boolean(skill && skill.id === 'pas_du_vide');
+          if (!this.ui.isSelectingDash) this.ui.previewDashPos = null;
           this.updateHUD();
         });
       });
