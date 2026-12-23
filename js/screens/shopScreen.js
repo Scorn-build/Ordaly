@@ -64,29 +64,6 @@ function rollCageReward(store) {
   if (bonusRoll < 0.90) return { type: 'coins', refund: 250, label: 'Grosse bourse (+250 🪙)' };
   return { type: 'credits', amount: 25, label: 'Éclats de cristal (+25 💎)' };
 }
-  }
-
-  // 15% de chance : Héros (peut tomber sur un doublon -> remboursement 250 pièces, aucun autre héros débloqué)
-  if (roll < 0.20) {
-    const pickedHero = HERO_LIST[Math.floor(Math.random() * HERO_LIST.length)];
-    const alreadyOwned = (store.unlockedHeroes || []).includes(pickedHero.id);
-    if (alreadyOwned) {
-      return { type: 'duplicate_hero', item: pickedHero, refund: DUPLICATE_HERO_REFUND };
-    }
-    return { type: 'hero', item: pickedHero };
-  }
-
-  // 80% de chance : Skin non légendaire (les légendaires sont exclusifs au mode Classé)
-  const poolSkins = SHOP_SKINS.filter(s => s.id !== 'default' && !s.rankedOnly);
-  const unownedSkins = poolSkins.filter(s => !(store.ownedSkins?.[s.heroId] || []).includes(s.id));
-  if (unownedSkins.length > 0) {
-    const pickedSkin = unownedSkins[Math.floor(Math.random() * unownedSkins.length)];
-    return { type: 'skin', item: pickedSkin };
-  }
-
-  // Si tous les skins non légendaires sont déjà possédés -> remboursement 250 pièces
-  return { type: 'coins', refund: DUPLICATE_HERO_REFUND };
-}
 
 export function renderShopScreen(container, store, actions) {
   const activeTab = store.shopTab || 'cages';
@@ -110,12 +87,12 @@ export function renderShopScreen(container, store, actions) {
                 ? 'border-amber-400 bg-amber-400/20 text-amber-200'
                 : 'border-slate-800 bg-slate-900/75 text-slate-400'
             }"
-      <div class="w-full grid grid-cols-2 gap-1.5 text-[10px] font-bold">
-        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-purple-300">Héros • 4%</div>
-        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-amber-300">Terrain • 8%</div>
-        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-sky-300">Skin Rare • 15%</div>
-        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-slate-300">Skin Basique • 30%</div>
-        <div class="col-span-2 rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-emerald-300">Bonus Pièces / Crédits • 43%</div>
+          >
+            ${t.label}
+          </button>
+        `
+          )
+          .join('')}
       </div>
     `;
   };
@@ -128,17 +105,19 @@ export function renderShopScreen(container, store, actions) {
       <div>
         <div class="text-base font-black text-white">Cage Mystère</div>
         <div class="text-[11px] text-slate-300 mt-0.5">
-          Contient des <strong>skins</strong>, une chance rare de <strong>héros</strong> et une très faible chance de <strong>terrain</strong>.
+          Contient des <strong>skins</strong>, une chance rare de <strong>héros</strong>, un <strong>terrain</strong> ou des <strong>bonus</strong>.
         </div>
         <div class="text-[10px] text-amber-200/80 mt-1">
           Doublon de héros : <strong>+${DUPLICATE_HERO_REFUND} 🪙</strong> remboursés.
         </div>
       </div>
 
-      <div class="w-full grid grid-cols-3 gap-1.5 text-[10px] font-bold">
-        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-sky-300">Skins • 80%</div>
-        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-purple-300">Héros • 15%</div>
-        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-amber-300">Terrain • 5%</div>
+      <div class="w-full grid grid-cols-2 gap-1.5 text-[10px] font-bold">
+        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-purple-300">Héros • 4%</div>
+        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-amber-300">Terrain • 8%</div>
+        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-sky-300">Skin Rare • 15%</div>
+        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-slate-300">Skin Basique • 30%</div>
+        <div class="col-span-2 rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-emerald-300">Bonus Pièces / Crédits • 43%</div>
       </div>
 
       <button
@@ -156,17 +135,16 @@ export function renderShopScreen(container, store, actions) {
       ${HERO_LIST.map(h => {
         const owned = (store.unlockedHeroes || []).includes(h.id);
         const price = HERO_PRICES_CREDITS[h.id] || 800;
-    } else if (reward.type === 'credits') {
-      store.credits = (store.credits || 0) + reward.amount;
-      icon = '💎';
-      title = reward.label || `+${reward.amount} Crédits !`;
-      desc = `Un petit bonus de crédits pour la boutique.`;
-    } else {
-      store.coins += reward.refund;
-      icon = '🪙';
-      title = reward.label || `Bonus de pièces`;
-      desc = `Vous remportez +${reward.refund} pièces !`;
-    }
+        const canAfford = (store.credits || 0) >= price;
+        return `
+          <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-2.5 flex flex-col justify-between gap-2.5">
+            <div class="flex items-center gap-2">
+              <div class="w-10 h-10 rounded-xl bg-slate-950 border border-slate-700 overflow-hidden flex items-center justify-center text-xl shrink-0">
+                ${
+                  h.image
+                    ? `<img src="${h.image}" alt="${h.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-full h-full object-cover" /><span style="display:none">${h.glyph}</span>`
+                    : h.glyph
+                }
               </div>
               <div class="min-w-0">
                 <div class="text-xs font-black text-white truncate">${h.name}</div>
@@ -365,11 +343,16 @@ export function renderShopScreen(container, store, actions) {
       icon = '✨';
       title = `Skin ${reward.item.name} !`;
       desc = `Nouveau skin débloqué pour ${hName}.`;
+    } else if (reward.type === 'credits') {
+      store.credits = (store.credits || 0) + reward.amount;
+      icon = '💎';
+      title = reward.label || `+${reward.amount} Crédits !`;
+      desc = `Un petit bonus de crédits pour la boutique.`;
     } else {
       store.coins += reward.refund;
       icon = '🪙';
-      title = `Compensation`;
-      desc = `Vous possédez déjà tous les skins de la cage. +${reward.refund} pièces offertes.`;
+      title = reward.label || `Bonus de pièces`;
+      desc = `Vous remportez +${reward.refund} pièces !`;
     }
 
     if (typeof actions.onSave === 'function') actions.onSave();
