@@ -15,6 +15,9 @@ export class GameController {
     this.sound = new SoundFX();
     this.aiTimer = null;
     this.rafId = null;
+    this.turnTimerId = null;
+    this.turnTimeLeft = 30;
+    this.lastTurnKey = null;
 
     this.isOnline = Boolean(config.roomId);
     this.myRole = config.myRole || 'p1';
@@ -68,7 +71,54 @@ export class GameController {
   destroy() {
     if (this.aiTimer) clearTimeout(this.aiTimer);
     if (this.rafId) cancelAnimationFrame(this.rafId);
+    if (this.turnTimerId) clearInterval(this.turnTimerId);
     if (this.isOnline) OnlineMatch.stopListening();
+  }
+
+  startTurnTimer() {
+    if (this.turnTimerId) clearInterval(this.turnTimerId);
+    this.turnTimeLeft = 30;
+    this.updateTimerDisplay();
+
+    this.turnTimerId = setInterval(() => {
+      if (this.state.phase === 'ended') {
+        clearInterval(this.turnTimerId);
+        return;
+      }
+      this.turnTimeLeft = Math.max(0, this.turnTimeLeft - 1);
+      this.updateTimerDisplay();
+
+      // Si le temps est écoulé et que c'est mon tour, on passe automatiquement
+      if (this.turnTimeLeft <= 0 && this.isMyTurn()) {
+        this.autoPassTurn();
+      }
+    }, 1000);
+  }
+
+  updateTimerDisplay() {
+    const el = this.root.querySelector('#turn-timer');
+    if (!el) return;
+    if (!this.isOnline) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.classList.remove('hidden');
+    el.textContent = `${this.turnTimeLeft}s`;
+    el.className = this.turnTimeLeft <= 10
+      ? 'text-[11px] font-black text-red-400 animate-pulse leading-none mt-0.5'
+      : 'text-[11px] font-black text-amber-300 leading-none mt-0.5';
+  }
+
+  autoPassTurn() {
+    if (!this.isMyTurn() || this.state.phase === 'ended') return;
+    this.ui.selectedAction = null;
+    this.ui.isSelectingDash = false;
+    this.ui.previewDashPos = null;
+    this.ui.previewMovePos = null;
+    this.ui.showInfo = false;
+    RulesEngine.startNextTurn(this.state);
+    this.syncOnlineState();
+    this.updateHUD();
   }
 
   syncOnlineState() {
@@ -101,6 +151,7 @@ export class GameController {
             <div class="flex flex-col items-center shrink-0 min-w-[54px] drop-shadow">
               <span class="text-[9px] uppercase text-slate-200/80 font-semibold">Tour</span>
               <span class="text-sm font-black text-white leading-none" id="turn-counter">1</span>
+              <span id="turn-timer" class="hidden text-[11px] font-black text-amber-300 leading-none mt-0.5">30s</span>
               <button id="btn-quit-match" class="text-[9px] text-slate-200/80 underline mt-0.5">Quitter</button>
             </div>
             <div class="flex-1 flex items-center gap-2 bg-slate-950/40 backdrop-blur-sm border border-red-500/40 rounded-xl px-2.5 py-1.5 min-w-0 text-right">
@@ -109,10 +160,6 @@ export class GameController {
                 <div class="flex flex-row-reverse items-center justify-between mt-1"><div class="flex gap-1.5" id="p2-gems"></div><div class="flex gap-1" id="p2-pips"></div></div>
               </div>
             </div>
-          </div>
-          <div class="flex items-center justify-between gap-2 bg-slate-950/35 backdrop-blur-sm rounded-lg px-2.5 py-1">
-            <span class="text-[10px] font-bold uppercase text-cyan-300 shrink-0 drop-shadow" id="phase-label">DÉPLACEMENT</span>
-            <span class="text-[11px] text-slate-100 truncate flex-1 text-right drop-shadow" id="action-log"></span>
           </div>
         </header>
 
@@ -383,8 +430,15 @@ export class GameController {
     this.root.querySelector('#p1-class-name').textContent = RulesEngine.getHeroDef(p1).name;
     this.root.querySelector('#p2-class-name').textContent = RulesEngine.getHeroDef(p2).name;
     this.root.querySelector('#turn-counter').textContent = s.turn;
-    this.root.querySelector('#phase-label').textContent = s.phase === 'move' ? 'DÉPLACEMENT' : s.phase === 'action' ? 'ACTION' : 'FIN';
-    this.root.querySelector('#action-log').textContent = s.lastLog;
+
+    // Relance le timer de 30s à chaque changement de tour ou de joueur actif en 1vs1
+    if (this.isOnline && s.phase !== 'ended') {
+      const turnKey = `${s.turn}-${s.activePlayer}`;
+      if (this.lastTurnKey !== turnKey) {
+        this.lastTurnKey = turnKey;
+        this.startTurnTimer();
+      }
+    }
 
     // Compteur de pixels entre les deux héros (bord à bord)
     const distPx = Math.max(0, Math.round(RulesEngine.getEdgeDistanceBetweenHeroes(s)));
