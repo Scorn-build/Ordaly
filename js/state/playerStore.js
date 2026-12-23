@@ -2,7 +2,9 @@
 const STORAGE_KEY = 'ordaly_player_v1';
 
 const DEFAULT_STATE = {
-  coins: 500,                  // Solde de départ pour tester la boutique
+  username: 'Joueur',          // Pseudo affiché sur l'écran VS
+  coins: 500,                  // Pièces gagnées en jouant
+  credits: 0,                  // Crédits payants (pour terrains & héros directs)
   starterCageOpened: false,    // false au tout départ -> force l'ouverture de la 1re cage
   unlockedHeroes: [],          // [] au tout départ
   selectedHero: null,          // Héros équipé pour jouer
@@ -20,6 +22,8 @@ export const PlayerStore = {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       this.data = raw ? { ...DEFAULT_STATE, ...JSON.parse(raw) } : { ...DEFAULT_STATE };
+      if (typeof this.data.credits !== 'number') this.data.credits = 0;
+      if (!this.data.username) this.data.username = 'Joueur';
     } catch (_) {
       this.data = { ...DEFAULT_STATE };
     }
@@ -68,6 +72,18 @@ export const PlayerStore = {
   spendCoins(amount) {
     if ((this.data.coins || 0) < amount) return false;
     this.data.coins -= amount;
+    this.save();
+    return true;
+  },
+
+  addCredits(amount) {
+    this.data.credits = Math.max(0, (this.data.credits || 0) + amount);
+    this.save();
+  },
+
+  spendCredits(amount) {
+    if ((this.data.credits || 0) < amount) return false;
+    this.data.credits -= amount;
     this.save();
     return true;
   },
