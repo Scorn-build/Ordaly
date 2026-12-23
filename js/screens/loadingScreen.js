@@ -19,21 +19,21 @@ export function renderLoadingScreen(container, matchConfig, onComplete) {
         <div class="absolute -right-24 top-1/4 w-72 h-72 rounded-full blur-[90px] opacity-35" style="background:${p2Skin.accent};"></div>
       </div>
 
-      <!-- Arrière-plan : les 2 héros en grand format, légèrement resserrés au centre -->
-      <div class="absolute inset-0 flex items-center justify-between pointer-events-none select-none overflow-hidden">
-        <!-- Joueur 1 : effet miroir horizontal (scaleX(-1)) orienté vers la droite -->
-        <div class="w-1/2 h-full flex items-center justify-center">
+      <!-- Arrière-plan : 2 moitiés jointives avec bordures invisibles qui se touchent sans chevauchement -->
+      <div class="absolute inset-0 flex items-center justify-between pointer-events-none select-none">
+        <!-- Joueur 1 : bord droit collé au centre, clipping strict -->
+        <div class="w-1/2 h-full flex items-center justify-center overflow-hidden">
           ${
             p1Src
-              ? `<img id="vs-img-p1" src="${p1Src}" alt="${p1Def.name}" style="transform: translateX(18%) translateY(-2%) scaleX(-1) scale(1.95); transform-origin: center center;" onerror="this.style.display='none';" class="w-full h-full object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]" />`
+              ? `<img id="vs-img-p1" src="${p1Src}" alt="${p1Def.name}" style="transform: scaleX(-1) scale(1.78); transform-origin: center center;" onerror="this.style.display='none';" class="w-full h-full object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]" />`
               : ''
           }
         </div>
-        <!-- Adversaire / IA : orientation d'origine vers la gauche -->
-        <div class="w-1/2 h-full flex items-center justify-center">
+        <!-- Adversaire / IA : bord gauche collé au centre, clipping strict -->
+        <div class="w-1/2 h-full flex items-center justify-center overflow-hidden">
           ${
             p2Src
-              ? `<img id="vs-img-p2" src="${p2Src}" alt="${p2Def.name}" style="transform: translateX(-18%) translateY(-2%) scale(1.95); transform-origin: center center;" onerror="this.style.display='none';" class="w-full h-full object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]" />`
+              ? `<img id="vs-img-p2" src="${p2Src}" alt="${p2Def.name}" style="transform: scale(1.78); transform-origin: center center;" onerror="this.style.display='none';" class="w-full h-full object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]" />`
               : ''
           }
         </div>
