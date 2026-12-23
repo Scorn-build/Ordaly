@@ -35,12 +35,12 @@ export function renderLoadingScreen(container, matchConfig, onComplete) {
             p2Src
               ? `<img id="vs-img-p2" src="${p2Src}" alt="${p2Def.name}" style="transform: scale(1.78); transform-origin: center center;" onerror="this.style.display='none';" class="w-full h-full object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]" />`
               : ''
-          }
-        </div>
-      </div>
-
-      <!-- Dégradé doux pour la lisibilité en haut et en bas -->
+      <!-- Dégradé doux pour la lisibilité en haut, en bas et un fondu central sans coupure nette -->
       <div class="absolute inset-0 bg-gradient-to-b from-slate-950/85 via-transparent to-slate-950/95 pointer-events-none"></div>
+      <div
+        class="absolute inset-0 pointer-events-none"
+        style="background: linear-gradient(90deg, rgba(6,8,13,0) 0%, rgba(6,8,13,0.18) 34%, rgba(6,8,13,0.92) 50%, rgba(6,8,13,0.18) 66%, rgba(6,8,13,0) 100%);"
+      ></div>
 
       <!-- Haut : badge statut stylé -->
       <div class="relative z-10 flex flex-col items-center gap-1 mt-1">
