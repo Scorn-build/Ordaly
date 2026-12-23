@@ -19,7 +19,7 @@ export function renderLoadingScreen(container, matchConfig, onComplete) {
   };
   const modeTitle = modeLabels[matchConfig.mode] || 'Entraînement';
   const p1Name = matchConfig.p1Name || 'Joueur';
-  const p2Name = matchConfig.p2Name || (matchConfig.mode === 'training' ? 'IA Ordaly' : 'Adversaire');
+  const p2Name = matchConfig.p2Name || (matchConfig.mode === 'training' ? 'IA' : 'Adversaire');
 
   container.innerHTML = `
     <div class="relative w-full h-full overflow-hidden flex flex-col items-center justify-between py-8 px-4 text-center bg-[#06080d]">
