@@ -1,522 +1,385 @@
-// Contrôleur de partie : relie RulesEngine, ArenaRenderer, SoundFX, TacticalAI et le HUD
+// Rendu 2D de l'arène : terrain PNG, autel PNG, portraits ronds et prévisualisation de déplacement
 import { ARENA } from './constants.js';
-import { Geometry } from './geometry.js';
 import { RulesEngine } from './rulesEngine.js';
-import { TacticalAI } from './ai.js';
-import { ArenaRenderer } from './renderer.js';
-import { SoundFX } from './sound.js';
-import { OnlineMatch } from '../network/onlineMatch.js';
+import { HERO_DEFS } from '../data/heroes.js';
+import { getTerrainById, getSkinById } from '../data/shopItems.js';
 
-export class GameController {
-  constructor(root, config, onExit) {
-    this.root = root;
-    this.config = config;
-    this.onExit = onExit;
-    this.sound = new SoundFX();
-    this.aiTimer = null;
-    this.rafId = null;
+export class ArenaRenderer {
+  constructor(canvas, options = {}) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.terrain = getTerrainById(options.terrainId || 'default');
+    this.p1SkinId = options.p1SkinId || 'default';
+    this.p2SkinId = options.p2SkinId || 'default';
 
-    this.isOnline = Boolean(config.roomId);
-    this.myRole = config.myRole || 'p1';
-
-    this.mountHTML();
-    this.canvas = root.querySelector('#game-canvas');
-    this.renderer = new ArenaRenderer(this.canvas, {
-      terrainId: config.terrainId,
-      p1SkinId: config.p1SkinId,
-      p2SkinId: config.p2SkinId,
+    // Préchargement des portraits des 4 héros
+    this.heroImages = {};
+    Object.values(HERO_DEFS).forEach(h => {
+      if (h.image) {
+        const img = new Image();
+        img.src = h.image;
+        this.heroImages[h.id] = img;
+      }
     });
 
-    const starter = this.isOnline ? 'p1' : (Math.random() < 0.5 ? 'p1' : 'p2');
-    this.state = RulesEngine.createInitialState(config.p1HeroId, starter, config.p2HeroId);
-    this.ui = {
-      previewMovePos: null,
-      previewDashPos: null,
-      isSelectingDash: false,
-      isDragging: false,
-      selectedAction: null,
-      showInfo: false,
-      showLogModal: false,
+    // Préchargement des images du terrain et de l'autel
+    this.terrainImage = new Image();
+    this.terrainImage.src = 'assets/images/terrains/terrain.jpg';
+    this.altarImage = new Image();
+    this.altarImage.src = 'assets/images/terrains/autel.png';
+
+    this.visual = {
+      p1: { x: ARENA.EQUIL_P1_X, y: ARENA.EQUIL_HERO_Y },
+      p2: { x: ARENA.EQUIL_P2_X, y: ARENA.EQUIL_HERO_Y },
     };
+    this.particles = [];
+    this.waves = [];
+    this.flyingGems = [];
+    this.time = 0;
+  }
 
-    this.bindEvents();
-    this.renderer.resize();
-    this.renderer.syncVisualInstant(this.state);
-    this.updateHUD();
-    this.lastFrame = performance.now();
-    this.rafId = requestAnimationFrame(this.loop.bind(this));
+  resize() {
+    const wrapper = document.getElementById('arena-wrapper');
+    if (!wrapper) return;
+    const rect = wrapper.getBoundingClientRect();
+    const aspect = ARENA.W / ARENA.H;
+    let cssW = Math.max(180, rect.width - 8);
+    let cssH = cssW / aspect;
+    if (cssH > rect.height - 8) {
+      cssH = Math.max(180, rect.height - 8);
+      cssW = cssH * aspect;
+    }
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.style.width = `${Math.floor(cssW)}px`;
+    this.canvas.style.height = `${Math.floor(cssH)}px`;
+    this.canvas.width = Math.floor(cssW * dpr);
+    this.canvas.height = Math.floor(cssH * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.scaleX = cssW / ARENA.W;
+    this.scaleY = cssH / ARENA.H;
+  }
 
-    if (this.isOnline) {
-      if (this.myRole === 'p1') {
-        OnlineMatch.pushState(this.config.roomId, this.state);
-      }
-      OnlineMatch.listenRoom(this.config.roomId, (roomData) => {
-        if (roomData.state) {
-          this.state = roomData.state;
-          this.updateHUD();
-          if (this.state.phase === 'ended') {
-            this.showEndScreen();
-          }
-        }
-      });
-    } else if (this.state.activePlayer === 'p2') {
-      this.runAITurn();
+  clientToArena(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / Math.max(1, rect.width)) * ARENA.W,
+      y: ((clientY - rect.top) / Math.max(1, rect.height)) * ARENA.H,
+    };
+  }
+
+  syncVisualInstant(state) {
+    this.visual.p1 = { x: state.heroes.p1.x, y: state.heroes.p1.y };
+    this.visual.p2 = { x: state.heroes.p2.x, y: state.heroes.p2.y };
+  }
+
+  spawnBurst(x, y, color, count = 18, speed = 220) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const v = speed * (0.35 + Math.random() * 0.75);
+      this.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.45 + Math.random() * 0.25, maxLife: 0.7, color, r: 3 + Math.random() * 4 });
     }
   }
 
-  destroy() {
-    if (this.aiTimer) clearTimeout(this.aiTimer);
-    if (this.rafId) cancelAnimationFrame(this.rafId);
-    if (this.isOnline) OnlineMatch.stopListening();
+  spawnLifeLossWave(x, y, color = '#ef4444') {
+    this.waves.push({ x, y, r: ARENA.HERO_R * 0.7, maxR: 185, life: 0.42, maxLife: 0.42, color });
   }
 
-  syncOnlineState() {
-    if (this.isOnline && this.config.roomId) {
-      OnlineMatch.pushState(this.config.roomId, this.state);
-    }
+  spawnFlyingGem(fromX, fromY, toX, toY, color = '#facc15') {
+    this.flyingGems.push({ fromX, fromY, toX, toY, t: 0, dur: 0.45, color });
   }
 
-  isMyTurn() {
-    return this.isOnline ? this.state.activePlayer === this.myRole : this.state.activePlayer === 'p1';
-  }
+  drawArenaBackground(ctx, state) {
+    ctx.save();
+    if (this.terrainImage && this.terrainImage.complete && this.terrainImage.naturalWidth > 0) {
+      ctx.drawImage(this.terrainImage, 0, 0, ARENA.W, ARENA.H);
+      ctx.fillStyle = 'rgba(6, 8, 13, 0.2)';
+      ctx.fillRect(0, 0, ARENA.W, ARENA.H);
+    } else {
+      const grad = ctx.createRadialGradient(ARENA.W * 0.5, ARENA.H * 0.45, 60, ARENA.W * 0.5, ARENA.H * 0.5, ARENA.H * 0.65);
+      grad.addColorStop(0, this.terrain.inner);
+      grad.addColorStop(0.65, this.terrain.mid);
+      grad.addColorStop(1, this.terrain.outer);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, ARENA.W, ARENA.H);
 
-  destroy() {
-    if (this.aiTimer) clearTimeout(this.aiTimer);
-    if (this.rafId) cancelAnimationFrame(this.rafId);
-  }
-
-  mountHTML() {
-    this.root.innerHTML = `
-      <div class="relative w-full h-full overflow-hidden">
-        <!-- Arène plein écran en arrière-plan -->
-        <main id="arena-wrapper" class="absolute inset-0 w-full h-full flex items-center justify-center p-0">
-          <canvas id="game-canvas" class="w-full h-full block" style="border-top:none;border-bottom:none;border-left:1px solid rgba(250,204,21,0.35);border-right:1px solid rgba(250,204,21,0.35);box-shadow:none;border-radius:0;"></canvas>
-        </main>
-
-        <!-- HUD du haut flottant, quasi transparent -->
-        <header class="absolute top-0 left-0 right-0 px-2.5 pt-2 pb-4 z-20 flex flex-col gap-1.5 pointer-events-none bg-gradient-to-b from-slate-950/65 via-slate-950/25 to-transparent">
-          <div class="flex items-center justify-between gap-2 pointer-events-auto">
-            <div class="flex-1 flex items-center gap-2 bg-slate-950/40 backdrop-blur-sm border border-amber-400/40 rounded-xl px-2.5 py-1.5 min-w-0">
-              <div class="min-w-0 flex-1">
-                <div class="text-[11px] font-bold text-amber-100 truncate drop-shadow" id="p1-class-name"></div>
-                <div class="flex items-center justify-between mt-1"><div class="flex gap-1.5" id="p1-gems"></div><div class="flex gap-1" id="p1-pips"></div></div>
-              </div>
-            </div>
-            <div class="flex flex-col items-center shrink-0 min-w-[54px] drop-shadow">
-              <span class="text-[9px] uppercase text-slate-200/80 font-semibold">Tour</span>
-              <span class="text-sm font-black text-white leading-none" id="turn-counter">1</span>
-              <button id="btn-quit-match" class="text-[9px] text-slate-200/80 underline mt-0.5">Quitter</button>
-            </div>
-            <div class="flex-1 flex items-center gap-2 bg-slate-950/40 backdrop-blur-sm border border-red-500/40 rounded-xl px-2.5 py-1.5 min-w-0 text-right">
-              <div class="min-w-0 flex-1">
-                <div class="text-[11px] font-bold text-red-100 truncate drop-shadow" id="p2-class-name"></div>
-                <div class="flex flex-row-reverse items-center justify-between mt-1"><div class="flex gap-1.5" id="p2-gems"></div><div class="flex gap-1" id="p2-pips"></div></div>
-              </div>
-            </div>
-          </div>
-          <div class="flex items-center justify-between gap-2 bg-slate-950/35 backdrop-blur-sm rounded-lg px-2.5 py-1">
-            <span class="text-[10px] font-bold uppercase text-cyan-300 shrink-0 drop-shadow" id="phase-label">DÉPLACEMENT</span>
-            <span class="text-[11px] text-slate-100 truncate flex-1 text-right drop-shadow" id="action-log"></span>
-          </div>
-        </header>
-
-        <!-- Boutons du bas flottants avec dégradé noir pour fondre le terrain -->
-        <footer class="absolute bottom-0 left-0 right-0 px-2.5 pb-3 pt-10 z-20 flex flex-col justify-end gap-1.5 pointer-events-none bg-gradient-to-t from-[#06080d] via-[#06080d]/80 to-transparent">
-          <!-- Barre discrète au-dessus des boutons : compteur pixels à gauche, info "i" et journal ⚔️ à droite -->
-          <div class="flex items-center justify-between px-0.5 pointer-events-none">
-            <div class="flex items-center gap-1.5 pointer-events-auto">
-              <div id="distance-counter" class="text-[10px] font-semibold text-slate-300/85 bg-slate-950/55 border border-slate-700/60 backdrop-blur-sm rounded-lg px-2 py-0.5">
-                0 px
-              </div>
-              <button
-                id="btn-skill-info"
-                class="hidden w-6 h-6 rounded-full bg-slate-950/60 border border-white/25 text-white/90 text-[11px] font-black italic backdrop-blur-sm items-center justify-center"
-                title="Description du sort"
-              >
-                i
-              </button>
-            </div>
-            <button
-              id="btn-open-log"
-              class="pointer-events-auto w-7 h-7 rounded-lg bg-slate-950/60 border border-slate-600/60 text-sm backdrop-blur-sm flex items-center justify-center shadow"
-              title="Journal des actions"
-            >
-              ⚔️
-            </button>
-          </div>
-
-          <!-- Popover description d'attaque/compétence -->
-          <div id="skill-info-box" class="hidden pointer-events-auto bg-slate-950/90 border border-cyan-400/40 rounded-xl p-2.5 text-left backdrop-blur-md shadow-xl">
-            <div class="flex items-center justify-between gap-2 mb-0.5">
-              <span id="skill-info-title" class="text-xs font-black text-cyan-200"></span>
-              <span id="skill-info-cat" class="text-[9px] font-bold uppercase text-slate-300 bg-slate-800 px-1.5 py-0.5 rounded"></span>
-            </div>
-            <p id="skill-info-desc" class="text-[11px] text-slate-200 leading-snug"></p>
-          </div>
-
-          <div id="hud-move-controls" class="flex items-center gap-2 pointer-events-auto">
-            <button id="btn-mode-walk" class="hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-amber-400/25 border-amber-400 text-amber-100 backdrop-blur-sm shadow-lg">MARCHE</button>
-            <button id="btn-mode-run" class="hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-slate-950/55 border-slate-500/60 text-slate-100 backdrop-blur-sm shadow-lg">COURSE</button>
-            <button id="btn-confirm-move" class="hud-btn flex-1 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shadow-lg">VALIDER</button>
-          </div>
-          <div id="hud-action-controls" class="hidden flex-col gap-2 pointer-events-auto">
-            <div id="action-skills-grid" class="flex flex-col gap-1.5"></div>
-            <div class="flex items-center gap-2">
-              <button id="btn-confirm-action" class="hud-btn flex-1 py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs shadow-lg" disabled>UTILISER</button>
-              <button id="btn-pass-turn" class="hud-btn py-2 px-4 rounded-xl bg-slate-950/60 border border-slate-500/60 text-slate-100 font-bold text-xs backdrop-blur-sm shadow-lg">PASSER</button>
-            </div>
-          </div>
-          <div id="hud-ai-wait" class="hidden items-center justify-center py-2 text-xs font-bold text-red-200 drop-shadow">L'IA (P2) joue…</div>
-        </footer>
-
-        <!-- Modale Journal des actions (⚔️) -->
-        <div id="log-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
-          <div class="w-full max-w-sm max-h-[75vh] bg-[#0f141e] border border-slate-700 rounded-2xl p-4 flex flex-col gap-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-black text-white flex items-center gap-1.5"><span>⚔️</span><span>Journal du duel</span></h3>
-              <button id="btn-close-log" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200">Fermer</button>
-            </div>
-            <div id="log-modal-list" class="flex flex-col gap-1.5 overflow-y-auto pr-1"></div>
-          </div>
-        </div>
-
-        <div id="end-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 p-4">
-          <div class="w-full max-w-sm bg-[#0f141e] border border-slate-700 rounded-2xl p-6 text-center flex flex-col gap-4">
-            <h2 id="end-title" class="text-2xl font-black text-white"></h2>
-            <p id="end-cause" class="text-xs text-amber-300"></p>
-            <button id="btn-end-home" class="hud-btn w-full py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-xs uppercase">Retour Accueil</button>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  bindEvents() {
-    window.addEventListener('resize', () => this.renderer.resize());
-    this.root.querySelector('#btn-quit-match')?.addEventListener('click', () => { this.destroy(); this.onExit(false); });
-    this.root.querySelector('#btn-end-home')?.addEventListener('click', () => { this.destroy(); this.onExit(this.state.winner === 'p1'); });
-    this.root.querySelector('#btn-mode-walk')?.addEventListener('click', () => {
-      this.state.moveMode = 'walk';
-      this.ui.previewMovePos = null;
-      this.updateHUD();
-    });
-    this.root.querySelector('#btn-mode-run')?.addEventListener('click', () => {
-      this.state.moveMode = 'run';
-      this.ui.previewMovePos = null;
-      this.updateHUD();
-    });
-
-    this.root.querySelector('#btn-confirm-move')?.addEventListener('click', () => {
-      if (!this.isMyTurn() || this.state.phase !== 'move') return;
-      const me = this.state.heroes[this.myRole];
-      const dest = this.ui.previewMovePos || { x: me.x, y: me.y };
-      const res = RulesEngine.applyMove(this.state, this.myRole, dest.x, dest.y, this.state.moveMode);
-      if (Geometry.distCenters(res.from.x, res.from.y, res.to.x, res.to.y) > 4) this.sound.playStep();
-      this.ui.previewMovePos = null;
-      this.syncOnlineState();
-      this.updateHUD();
-      if (res.won) this.showEndScreen();
-    });
-
-    this.root.querySelector('#btn-confirm-action')?.addEventListener('click', () => this.confirmPlayerAction());
-    this.root.querySelector('#btn-pass-turn')?.addEventListener('click', () => {
-      if (!this.isMyTurn() || this.state.phase !== 'action') return;
-      this.ui.selectedAction = null;
-      this.ui.isSelectingDash = false;
-      this.ui.previewDashPos = null;
-      this.ui.showInfo = false;
-      RulesEngine.startNextTurn(this.state);
-      this.syncOnlineState();
-      this.updateHUD();
-      if (!this.isOnline && this.state.activePlayer === 'p2') this.runAITurn();
-    });
-
-    this.root.querySelector('#btn-skill-info')?.addEventListener('click', () => {
-      this.ui.showInfo = !this.ui.showInfo;
-      this.updateHUD();
-    });
-
-    const logModal = this.root.querySelector('#log-modal');
-    this.root.querySelector('#btn-open-log')?.addEventListener('click', () => {
-      this.renderLogModal();
-      logModal.classList.remove('hidden');
-      logModal.classList.add('flex');
-    });
-    this.root.querySelector('#btn-close-log')?.addEventListener('click', () => {
-      logModal.classList.add('hidden');
-      logModal.classList.remove('flex');
-    });
-
-    const updatePreview = (e) => {
-      if (!this.isMyTurn()) return;
-      const pt = this.renderer.clientToArena(e.clientX, e.clientY);
-      const me = this.state.heroes[this.myRole];
-      const opp = this.state.heroes[this.myRole === 'p1' ? 'p2' : 'p1'];
-      if (this.state.phase === 'move') {
-        this.ui.previewMovePos = Geometry.clampDestination(
-          me.x, me.y, pt.x, pt.y,
-          this.state.moveMode === 'run' ? ARENA.D2 : ARENA.D1,
-          me.r, opp
-        );
-      } else if (this.state.phase === 'action' && this.ui.isSelectingDash) {
-        this.ui.previewDashPos = Geometry.clampDestination(
-          me.x, me.y, pt.x, pt.y,
-          ARENA.D2,
-          me.r, opp
-        );
+      ctx.strokeStyle = this.terrain.grid;
+      ctx.lineWidth = 1.5;
+      for (let x = 90; x < ARENA.W; x += 90) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ARENA.H); ctx.stroke();
       }
-    };
-
-    this.canvas.addEventListener('pointerdown', (e) => {
-      if (!this.isMyTurn()) return;
-      if (this.state.phase !== 'move' && !this.ui.isSelectingDash) return;
-      this.ui.isDragging = true;
-      this.canvas.setPointerCapture?.(e.pointerId);
-      updatePreview(e);
-    });
-    this.canvas.addEventListener('pointermove', (e) => {
-      if (!this.ui.isDragging) return;
-      updatePreview(e);
-    });
-    window.addEventListener('pointerup', () => { this.ui.isDragging = false; });
-    window.addEventListener('pointercancel', () => { this.ui.isDragging = false; });
-  }
-
-  renderLogModal() {
-    const list = this.root.querySelector('#log-modal-list');
-    if (!list) return;
-    const history = this.state.history || [];
-    if (!history.length) {
-      list.innerHTML = `<div class="text-xs text-slate-400 text-center py-6">Aucune action enregistrée pour l'instant.</div>`;
-      return;
-    }
-    const catStyle = (cat) => {
-      if (cat === 'Attaque') return 'bg-amber-500/20 text-amber-200 border-amber-400/40';
-      if (cat === 'Compétence') return 'bg-purple-500/20 text-purple-200 border-purple-400/40';
-      return 'bg-sky-500/20 text-sky-200 border-sky-400/40';
-    };
-    list.innerHTML = history.map(item => `
-      <div class="rounded-xl border ${item.who === 'p1' ? 'border-amber-400/30 bg-amber-400/5' : 'border-red-400/30 bg-red-400/5'} px-2.5 py-1.5 flex flex-col gap-0.5">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[10px] font-black ${item.who === 'p1' ? 'text-amber-300' : 'text-red-300'}">
-            T${item.turn} • ${item.who === 'p1' ? 'Vous (P1)' : 'Ennemi (IA)'}
-          </span>
-          <span class="text-[9px] font-bold px-1.5 py-0.5 rounded border ${catStyle(item.category)}">${item.category}</span>
-        </div>
-        <div class="text-[11px] text-slate-200">${item.text}</div>
-      </div>
-    `).join('');
-  }
-
-  confirmPlayerAction() {
-    if (!this.isMyTurn() || this.state.phase !== 'action' || this.ui.selectedAction === null) return;
-    const events =
-      this.ui.selectedAction === 'base'
-        ? RulesEngine.applyBaseAttack(this.state, this.myRole)
-        : RulesEngine.applySkill(this.state, this.myRole, this.ui.selectedAction, this.ui.previewDashPos);
-    this.triggerFX(events);
-    this.ui.selectedAction = null;
-    this.ui.isSelectingDash = false;
-    this.ui.previewDashPos = null;
-    this.ui.showInfo = false;
-    this.syncOnlineState();
-    this.updateHUD();
-    if (this.state.phase === 'ended') this.showEndScreen();
-  }
-
-  triggerFX(events) {
-    for (const ev of events) {
-      const def = ev.defenderId ? this.state.heroes[ev.defenderId] : null;
-      if (ev.type === 'gem_stolen' || ev.type === 'gem_destroyed') {
-        if (def) { this.renderer.spawnLifeLossWave(def.x, def.y, '#ef4444'); this.renderer.spawnBurst(def.x, def.y, '#ef4444', 18, 220); }
-        this.sound.playLifeLoss(false);
-      } else if (ev.type === 'shield_broken') {
-        this.sound.playShieldBreak();
-      } else if (ev.type === 'elimination') {
-        this.sound.playLifeLoss(true);
-      }
-    }
-  }
-
-  runAITurn() {
-    if (this.state.phase === 'ended') return;
-    this.aiTimer = setTimeout(() => {
-      if (this.state.phase === 'move') {
-        const mv = TacticalAI.chooseMove(this.state);
-        const res = RulesEngine.applyMove(this.state, 'p2', mv.x, mv.y, mv.mode);
-        this.sound.playStep();
-        this.updateHUD();
-        if (res.won) { this.showEndScreen(); return; }
-      }
-      const doNextAction = () => {
-        if (this.state.phase === 'ended') return;
-        const act = TacticalAI.chooseAction(this.state);
-        if (act.type === 'pass') {
-          RulesEngine.startNextTurn(this.state);
-          this.updateHUD();
-          return;
-        }
-        if (act.type === 'base') this.triggerFX(RulesEngine.applyBaseAttack(this.state, 'p2'));
-        else if (act.type === 'skill') this.triggerFX(RulesEngine.applySkill(this.state, 'p2', act.index, act.target || null));
-        this.updateHUD();
-        if (this.state.phase === 'ended') { this.showEndScreen(); return; }
-        this.aiTimer = setTimeout(doNextAction, 450);
-      };
-      this.aiTimer = setTimeout(doNextAction, 450);
-    }, 450);
-  }
-
-  showEndScreen() {
-    const p1Won = this.state.winner === 'p1';
-    this.root.querySelector('#end-title').textContent = p1Won ? 'VICTOIRE ! (+50 🪙)' : 'DÉFAITE (+15 🪙)';
-    this.root.querySelector('#end-cause').textContent = `Cause : ${this.state.winCause}`;
-    const modal = this.root.querySelector('#end-modal');
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-    if (p1Won) this.sound.playVictory(); else this.sound.playDefeat();
-  }
-
-  updateHUD() {
-    const s = this.state;
-    const p1 = s.heroes.p1;
-    const p2 = s.heroes.p2;
-    this.root.querySelector('#p1-class-name').textContent = RulesEngine.getHeroDef(p1).name;
-    this.root.querySelector('#p2-class-name').textContent = RulesEngine.getHeroDef(p2).name;
-    this.root.querySelector('#turn-counter').textContent = s.turn;
-    this.root.querySelector('#phase-label').textContent = s.phase === 'move' ? 'DÉPLACEMENT' : s.phase === 'action' ? 'ACTION' : 'FIN';
-    this.root.querySelector('#action-log').textContent = s.lastLog;
-
-    // Compteur de pixels entre les deux héros (bord à bord)
-    const distPx = Math.max(0, Math.round(RulesEngine.getEdgeDistanceBetweenHeroes(s)));
-    const distEl = this.root.querySelector('#distance-counter');
-    if (distEl) distEl.textContent = `${distPx} px`;
-
-    // Ronds de compétences restantes
-    const renderPips = (el, h, readyCls) => {
-      if (!el) return;
-      el.innerHTML = h.skillsReady.map(r => `<div class="skill-pip ${r ? readyCls : 'skill-pip-used'}"></div>`).join('');
-    };
-    renderPips(this.root.querySelector('#p1-pips'), p1, 'skill-pip-ready-p1');
-    renderPips(this.root.querySelector('#p2-pips'), p2, 'skill-pip-ready-p2');
-
-    // Bouton "i" et bulle de description
-    const infoBtn = this.root.querySelector('#btn-skill-info');
-    const infoBox = this.root.querySelector('#skill-info-box');
-    const hasSelection = s.phase === 'action' && this.isMyTurn() && this.ui.selectedAction !== null;
-    if (infoBtn && infoBox) {
-      if (hasSelection) {
-        infoBtn.classList.remove('hidden');
-        infoBtn.classList.add('flex');
-        const def = RulesEngine.getHeroDef(s.heroes[this.myRole]);
-        const item = this.ui.selectedAction === 'base' ? def.baseAttack : def.skills[this.ui.selectedAction];
-        if (this.ui.showInfo && item) {
-          infoBox.classList.remove('hidden');
-          this.root.querySelector('#skill-info-title').textContent = item.name;
-          this.root.querySelector('#skill-info-cat').textContent = item.category || 'Action';
-          this.root.querySelector('#skill-info-desc').textContent = item.desc || '';
-        } else {
-          infoBox.classList.add('hidden');
-        }
-      } else {
-        infoBtn.classList.add('hidden');
-        infoBtn.classList.remove('flex');
-        infoBox.classList.add('hidden');
+      for (let y = 90; y < ARENA.H; y += 90) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ARENA.W, y); ctx.stroke();
       }
     }
 
-    const btnWalk = this.root.querySelector('#btn-mode-walk');
-    const btnRun = this.root.querySelector('#btn-mode-run');
-    if (btnWalk && btnRun) {
-      btnWalk.className = s.moveMode === 'walk'
-        ? 'hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-amber-400/20 border-amber-400 text-amber-200'
-        : 'hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700 text-slate-300';
-      btnRun.className = s.moveMode === 'run'
-        ? 'hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-sky-400/20 border-sky-400 text-sky-200'
-        : 'hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700 text-slate-300';
+    // Dégradé sombre (vignettage) autour du terrain pour le fondre complètement dans le fond
+    const vigRad = ctx.createRadialGradient(
+      ARENA.W * 0.5, ARENA.H * 0.5, ARENA.W * 0.30,
+      ARENA.W * 0.5, ARENA.H * 0.5, ARENA.H * 0.60
+    );
+    vigRad.addColorStop(0, 'rgba(6, 8, 13, 0)');
+    vigRad.addColorStop(0.7, 'rgba(6, 8, 13, 0.32)');
+    vigRad.addColorStop(1, 'rgba(6, 8, 13, 0.96)');
+    ctx.fillStyle = vigRad;
+    ctx.fillRect(0, 0, ARENA.W, ARENA.H);
+
+    // Fondu doux en haut et en bas pour lier avec le HUD flottant et les bords d'écran
+    const topFade = ctx.createLinearGradient(0, 0, 0, 240);
+    topFade.addColorStop(0, 'rgba(6, 8, 13, 0.98)');
+    topFade.addColorStop(1, 'rgba(6, 8, 13, 0)');
+    ctx.fillStyle = topFade;
+    ctx.fillRect(0, 0, ARENA.W, 240);
+
+    const botFade = ctx.createLinearGradient(0, ARENA.H - 240, 0, ARENA.H);
+    botFade.addColorStop(0, 'rgba(6, 8, 13, 0)');
+    botFade.addColorStop(1, 'rgba(6, 8, 13, 0.98)');
+    ctx.fillStyle = botFade;
+    ctx.fillRect(0, ARENA.H - 240, ARENA.W, 240);
+
+    // Triangle de placement subtil
+    ctx.strokeStyle = 'rgba(217, 179, 108, 0.14)';
+    ctx.setLineDash([10, 10]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ARENA.ALTAR_X, ARENA.ALTAR_Y);
+    ctx.lineTo(ARENA.EQUIL_P1_X, ARENA.EQUIL_HERO_Y);
+    ctx.lineTo(ARENA.EQUIL_P2_X, ARENA.EQUIL_HERO_Y);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Autel
+    ctx.fillStyle = '#1e1b14';
+    ctx.beginPath();
+    ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (this.altarImage && this.altarImage.complete && this.altarImage.naturalWidth > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R - 2, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(
+        this.altarImage,
+        ARENA.ALTAR_X - ARENA.ALTAR_R,
+        ARENA.ALTAR_Y - ARENA.ALTAR_R,
+        ARENA.ALTAR_R * 2,
+        ARENA.ALTAR_R * 2
+      );
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '800 18px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('AUTEL', ARENA.ALTAR_X, ARENA.ALTAR_Y);
     }
 
-    const renderGems = (el, h, cls) => {
-      el.innerHTML = Array.from({ length: Math.max(h.gems, 0) }, (_, i) => `<div class="gem-diamond ${cls} ${i < h.shields ? 'gem-shielded' : ''}"></div>`).join('') || `<div class="gem-diamond gem-empty"></div>`;
-    };
-    renderGems(this.root.querySelector('#p1-gems'), p1, 'gem-p1');
-    renderGems(this.root.querySelector('#p2-gems'), p2, 'gem-p2');
-
-    const moveHud = this.root.querySelector('#hud-move-controls');
-    const actionHud = this.root.querySelector('#hud-action-controls');
-    const aiWait = this.root.querySelector('#hud-ai-wait');
-
-    if (!this.isMyTurn() && s.phase !== 'ended') {
-      moveHud.classList.add('hidden');
-      actionHud.classList.add('hidden');
-      aiWait.classList.remove('hidden');
-      aiWait.classList.add('flex');
-      aiWait.textContent = this.isOnline ? "Tour de l'adversaire…" : "L'IA (P2) joue…";
-      return;
-    }
-    aiWait.classList.add('hidden'); aiWait.classList.remove('flex');
-
-    if (s.phase === 'move') {
-      moveHud.classList.remove('hidden'); actionHud.classList.add('hidden'); actionHud.classList.remove('flex');
-    } else if (s.phase === 'action') {
-      moveHud.classList.add('hidden'); actionHud.classList.remove('hidden'); actionHud.classList.add('flex');
-      const me = s.heroes[this.myRole];
-      const def = RulesEngine.getHeroDef(me);
-      const grid = this.root.querySelector('#action-skills-grid');
-      const baseSelected = this.ui.selectedAction === 'base';
-
-      grid.innerHTML = `
-        <div class="grid grid-cols-4 gap-1.5">
-          <button
-            data-act="base"
-            ${RulesEngine.canUseBaseAttack(s, this.myRole) ? '' : 'disabled'}
-            class="hud-btn py-2 px-1 rounded-xl border text-[10px] font-black uppercase flex items-center justify-center gap-1 truncate ${
-              baseSelected
-                ? 'border-amber-300 bg-amber-400/30 text-amber-100 ring-2 ring-amber-400/70'
-                : 'border-amber-500/60 bg-amber-500/15 text-amber-200'
-            }"
-          >
-            <span>⚔️</span>
-            <span class="truncate">Attaque</span>
-          </button>
-          ${def.skills.map((sk, idx) => {
-            const isSel = this.ui.selectedAction === idx;
-            return `
-              <button
-                data-act="${idx}"
-                ${RulesEngine.canUseSkill(s, this.myRole, idx) ? '' : 'disabled'}
-                class="hud-btn py-2 px-1 rounded-xl border text-[10px] font-bold truncate ${
-                  isSel
-                    ? 'border-cyan-300 bg-cyan-400/25 text-cyan-100 ring-2 ring-cyan-400/70'
-                    : 'border-slate-700 bg-slate-900 text-slate-200'
-                }"
-              >
-                ${sk.name}
-              </button>
-            `;
-          }).join('')}
-        </div>
-      `;
-
-      grid.querySelectorAll('button[data-act]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          this.ui.selectedAction = btn.dataset.act === 'base' ? 'base' : Number(btn.dataset.act);
-          this.ui.showInfo = false;
-          const skill = this.ui.selectedAction !== 'base' ? def.skills[this.ui.selectedAction] : null;
-          this.ui.isSelectingDash = Boolean(skill && skill.id === 'pas_du_vide');
-          if (!this.ui.isSelectingDash) this.ui.previewDashPos = null;
-          this.updateHUD();
-        });
-      });
-
-      const confirmBtn = this.root.querySelector('#btn-confirm-action');
-      if (confirmBtn) confirmBtn.disabled = this.ui.selectedAction === null;
-    }
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
-  loop(now) {
-    const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
-    this.lastFrame = now;
-    this.renderer.render(this.state, this.ui, dt);
-    this.rafId = requestAnimationFrame(this.loop.bind(this));
+  drawHeroToken(ctx, hero, visPos, isActive, isP1) {
+    const skin = getSkinById(hero.classId, isP1 ? this.p1SkinId : this.p2SkinId);
+    ctx.save();
+    const { x, y } = visPos;
+    const r = hero.r;
+
+    if (isActive) {
+      ctx.strokeStyle = skin?.accent || (isP1 ? '#facc15' : '#ef4444');
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 9 + Math.sin(this.time * 6) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Portrait arrondi découpé dans le cercle du jeton (glyphe en secours)
+    const img = this.heroImages[hero.classId];
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, r - 2, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 46px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(RulesEngine.getHeroDef(hero).glyph, x, y + 2);
+    }
+
+    ctx.strokeStyle = skin?.ring || (isP1 ? '#fef08a' : '#fca5a5');
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (hero.shields > 0) {
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([8, 5]);
+      ctx.beginPath();
+      ctx.arc(x, y, r + 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (hero.trapped) {
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x - r - 6, y - r - 6, (r + 6) * 2, (r + 6) * 2);
+    }
+    // Marqueur visuel Drain de vie sur l'ennemi
+    if (hero.drained) {
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(x, y, r + 13 + Math.sin(this.time * 8) * 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
+  drawMovePreview(ctx, p1, dest, range, modeColor) {
+    // Cercle de portée maximale
+    ctx.save();
+    ctx.strokeStyle = modeColor;
+    ctx.globalAlpha = 0.5;
+    ctx.setLineDash([12, 8]);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(p1.x, p1.y, p1.r + range, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    if (!dest) return;
+    const dist = Math.round(Math.hypot(dest.x - p1.x, dest.y - p1.y));
+    ctx.save();
+    ctx.strokeStyle = modeColor;
+    ctx.globalAlpha = 0.75;
+    ctx.setLineDash([8, 6]);
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(dest.x, dest.y);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+    ctx.strokeStyle = modeColor;
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([10, 6]);
+    ctx.beginPath();
+    ctx.arc(dest.x, dest.y, p1.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const img = this.heroImages[p1.classId];
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(dest.x, dest.y, p1.r - 2, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(img, dest.x - p1.r, dest.y - p1.r, p1.r * 2, p1.r * 2);
+      ctx.restore();
+    }
+
+    if (dist > 15) {
+      const midX = (p1.x + dest.x) / 2;
+      const midY = (p1.y + dest.y) / 2;
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = modeColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(midX - 36, midY - 14, 72, 28, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = modeColor;
+      ctx.font = '800 14px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${dist} px`, midX, midY);
+    }
+    ctx.restore();
+  }
+
+  render(state, ui, dt) {
+    this.time += dt;
+    const lerp = 1 - Math.exp(-16 * dt);
+    this.visual.p1.x += (state.heroes.p1.x - this.visual.p1.x) * lerp;
+    this.visual.p1.y += (state.heroes.p1.y - this.visual.p1.y) * lerp;
+    this.visual.p2.x += (state.heroes.p2.x - this.visual.p2.x) * lerp;
+    this.visual.p2.y += (state.heroes.p2.y - this.visual.p2.y) * lerp;
+
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.scale(this.scaleX || 1, this.scaleY || 1);
+    this.drawArenaBackground(ctx, state);
+
+    // Rôle du joueur local (p1 par défaut, ou p2 en ligne)
+    const localRole = ui?.myRole || 'p1';
+    const isLocalTurn = state.activePlayer === localRole;
+    const myHero = state.heroes[localRole];
+
+    // Prévisualisation déplacement normal (fonctionne pour P1 et P2)
+    if (isLocalTurn && state.phase === 'move') {
+      const range = state.moveMode === 'run' ? ARENA.D2 : ARENA.D1;
+      const modeColor = state.moveMode === 'run' ? '#38bdf8' : '#facc15';
+      this.drawMovePreview(ctx, myHero, ui?.previewMovePos, range, modeColor);
+    }
+
+    // Prévisualisation pour Pas du vide (Assassin)
+    if (isLocalTurn && state.phase === 'action' && ui?.isSelectingDash) {
+      this.drawMovePreview(ctx, myHero, ui.previewDashPos, ARENA.D2, '#34d399');
+    }
+
+    this.drawHeroToken(ctx, state.heroes.p2, this.visual.p2, state.activePlayer === 'p2', false);
+    this.drawHeroToken(ctx, state.heroes.p1, this.visual.p1, state.activePlayer === 'p1', true);
+
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const w = this.waves[i];
+      w.life -= dt;
+      if (w.life <= 0) { this.waves.splice(i, 1); continue; }
+      const p = 1 - w.life / w.maxLife;
+      ctx.save();
+      ctx.strokeStyle = w.color;
+      ctx.globalAlpha = (1 - p) * 0.8;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, w.r + (w.maxR - w.r) * p, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) { this.particles.splice(i, 1); continue; }
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+      ctx.save();
+      ctx.fillStyle = pt.color;
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
   }
 }
