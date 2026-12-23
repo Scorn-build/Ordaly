@@ -50,6 +50,51 @@ export function renderHomeScreen(container, store, actions) {
       </div>
 
       <!-- Modes de jeu -->
+      <div class="flex flex-col gap-2">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Modes de jeu</div>
+        <div class="grid grid-cols-2 gap-2">
+          ${GAME_MODES.map(m => {
+            const active = selectedMode === m.id;
+            return `
+              <button
+                data-mode-id="${m.id}"
+                ${m.enabled ? '' : 'disabled'}
+                class="mode-select-btn hud-btn p-3 rounded-2xl border text-left flex flex-col gap-1 ${
+                  active
+                    ? 'border-amber-400 bg-amber-400/15 text-white'
+                    : 'border-slate-800 bg-slate-900/75 text-slate-300'
+                } ${m.enabled ? '' : 'opacity-45 cursor-not-allowed'}"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="text-base">${m.icon || '⚔️'}</span>
+                  ${m.enabled ? '' : '<span class="text-[9px] font-bold uppercase text-slate-400">Bientôt</span>'}
+                </div>
+                <div class="text-xs font-black leading-tight">${m.label}</div>
+                <div class="text-[10px] text-slate-400 leading-tight">${m.desc || ''}</div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- Boutons principaux : Lancer + Guide -->
+      <div class="flex flex-col gap-2 mt-auto pt-2">
+        <button
+          id="btn-launch-match"
+          class="hud-btn btn-primary-glow w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-sm uppercase tracking-wider border border-amber-200 shadow-xl"
+        >
+          JOUER
+        </button>
+        <button
+          id="btn-open-guide"
+          class="hud-btn w-full py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-2"
+        >
+          <span>📖</span>
+          <span>Guide & Règles du jeu</span>
+        </button>
+      </div>
+    </div>
+
     <!-- Modale Guide avec vrais boutons -->
     <div id="guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 backdrop-blur-sm p-4">
       <div class="w-full max-w-md max-h-[82vh] bg-[#0f141e] border border-slate-700 rounded-2xl p-4 flex flex-col gap-3 overflow-y-auto">
