@@ -239,15 +239,29 @@ export class ArenaRenderer {
       ctx.lineWidth = 4;
       ctx.strokeRect(x - r - 6, y - r - 6, (r + 6) * 2, (r + 6) * 2);
     }
-    // Marqueur visuel Drain de vie sur l'ennemi
-    if (hero.drained) {
+    // Marqueur visuel Drain de vie bien visible sur l'ennemi
+    if (hero.drained || hero.drainStage > 0) {
       ctx.strokeStyle = '#e879f9';
-      ctx.lineWidth = 3.5;
-      ctx.setLineDash([5, 5]);
+      ctx.lineWidth = 4.5;
+      ctx.setLineDash([7, 5]);
       ctx.beginPath();
-      ctx.arc(x, y, r + 13 + Math.sin(this.time * 8) * 1.5, 0, Math.PI * 2);
+      ctx.arc(x, y, r + 14 + Math.sin(this.time * 8) * 2, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      // Petit badge "DRAIN" au-dessus du jeton
+      ctx.fillStyle = '#581c87';
+      ctx.strokeStyle = '#f0abfc';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x - 36, y - r - 28, 72, 20, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f5d0fe';
+      ctx.font = '900 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('DRAIN', x, y - r - 18);
     }
     ctx.restore();
   }
