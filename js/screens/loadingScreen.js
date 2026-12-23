@@ -25,7 +25,7 @@ export function renderLoadingScreen(container, matchConfig, onComplete) {
         <div class="w-1/2 h-full flex items-center justify-center">
           ${
             p1Src
-              ? `<img id="vs-img-p1" src="${p1Src}" alt="${p1Def.name}" style="transform: scaleX(-1) scale(1.95) translateX(34%) translateY(-2%); transform-origin: center center;" onerror="this.style.display='none';" class="w-full h-full object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]" />`
+              ? `<img id="vs-img-p1" src="${p1Src}" alt="${p1Def.name}" style="transform: scaleX(-1) scale(1.95) translateX(10%) translateY(-2%); transform-origin: center center;" onerror="this.style.display='none';" class="w-full h-full object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]" />`
               : ''
           }
         </div>
