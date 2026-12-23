@@ -24,7 +24,7 @@ export class ArenaRenderer {
 
     // Préchargement des images du terrain et de l'autel
     this.terrainImage = new Image();
-    this.terrainImage.src = 'assets/images/terrains/terrain.png';
+    this.terrainImage.src = 'assets/images/terrains/terrain.jpg';
     this.altarImage = new Image();
     this.altarImage.src = 'assets/images/terrains/autel.png';
 
