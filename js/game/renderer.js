@@ -112,31 +112,32 @@ export class ArenaRenderer {
       }
     }
 
-    // Dégradé sombre (vignettage) autour de tous les terrains pour fondre les bords avec le fond
+    // Dégradé sombre (vignettage) autour du terrain pour le fondre complètement dans le fond
     const vigRad = ctx.createRadialGradient(
-      ARENA.W * 0.5, ARENA.H * 0.5, ARENA.W * 0.32,
-      ARENA.W * 0.5, ARENA.H * 0.5, ARENA.H * 0.62
+      ARENA.W * 0.5, ARENA.H * 0.5, ARENA.W * 0.30,
+      ARENA.W * 0.5, ARENA.H * 0.5, ARENA.H * 0.60
     );
     vigRad.addColorStop(0, 'rgba(6, 8, 13, 0)');
-    vigRad.addColorStop(0.7, 'rgba(6, 8, 13, 0.25)');
-    vigRad.addColorStop(1, 'rgba(6, 8, 13, 0.88)');
+    vigRad.addColorStop(0.7, 'rgba(6, 8, 13, 0.32)');
+    vigRad.addColorStop(1, 'rgba(6, 8, 13, 0.96)');
     ctx.fillStyle = vigRad;
     ctx.fillRect(0, 0, ARENA.W, ARENA.H);
 
     // Fondu doux en haut et en bas pour lier avec le HUD flottant et les bords d'écran
-    const topFade = ctx.createLinearGradient(0, 0, 0, 220);
-    topFade.addColorStop(0, 'rgba(6, 8, 13, 0.92)');
+    const topFade = ctx.createLinearGradient(0, 0, 0, 240);
+    topFade.addColorStop(0, 'rgba(6, 8, 13, 0.98)');
     topFade.addColorStop(1, 'rgba(6, 8, 13, 0)');
     ctx.fillStyle = topFade;
-    ctx.fillRect(0, 0, ARENA.W, 220);
+    ctx.fillRect(0, 0, ARENA.W, 240);
 
-    const botFade = ctx.createLinearGradient(0, ARENA.H - 220, 0, ARENA.H);
+    const botFade = ctx.createLinearGradient(0, ARENA.H - 240, 0, ARENA.H);
     botFade.addColorStop(0, 'rgba(6, 8, 13, 0)');
-    botFade.addColorStop(1, 'rgba(6, 8, 13, 0.92)');
+    botFade.addColorStop(1, 'rgba(6, 8, 13, 0.98)');
     ctx.fillStyle = botFade;
-    ctx.fillRect(0, ARENA.H - 220, ARENA.W, 220);
+    ctx.fillRect(0, ARENA.H - 240, ARENA.W, 240);
 
-    ctx.strokeStyle = 'rgba(217, 179, 108, 0.16)';
+    // Triangle de placement subtil
+    ctx.strokeStyle = 'rgba(217, 179, 108, 0.14)';
     ctx.setLineDash([10, 10]);
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -147,6 +148,7 @@ export class ArenaRenderer {
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // Autel
     ctx.fillStyle = '#1e1b14';
     ctx.beginPath();
     ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R, 0, Math.PI * 2);
@@ -178,11 +180,6 @@ export class ArenaRenderer {
     ctx.beginPath();
     ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R, 0, Math.PI * 2);
     ctx.stroke();
-
-    const edgeD = Math.max(0, RulesEngine.getEdgeDistanceBetweenHeroes(state));
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
-    ctx.font = '600 16px Inter, sans-serif';
-    ctx.fillText(`Écart P1-P2 : ${Math.round(edgeD)} px`, ARENA.W * 0.5, ARENA.H - 24);
     ctx.restore();
   }
 
@@ -242,10 +239,86 @@ export class ArenaRenderer {
       ctx.lineWidth = 4;
       ctx.strokeRect(x - r - 6, y - r - 6, (r + 6) * 2, (r + 6) * 2);
     }
+    // Marqueur visuel Drain de vie sur l'ennemi
+    if (hero.drained) {
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(x, y, r + 13 + Math.sin(this.time * 8) * 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.fillStyle = isP1 ? '#facc15' : '#f87171';
     ctx.font = '800 18px Inter, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(isP1 ? 'P1' : 'IA', x, y + r + 24);
+    ctx.restore();
+  }
+
+  drawMovePreview(ctx, p1, dest, range, modeColor) {
+    // Cercle de portée maximale
+    ctx.save();
+    ctx.strokeStyle = modeColor;
+    ctx.globalAlpha = 0.5;
+    ctx.setLineDash([12, 8]);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(p1.x, p1.y, p1.r + range, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    if (!dest) return;
+    const dist = Math.round(Math.hypot(dest.x - p1.x, dest.y - p1.y));
+    ctx.save();
+    ctx.strokeStyle = modeColor;
+    ctx.globalAlpha = 0.75;
+    ctx.setLineDash([8, 6]);
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(dest.x, dest.y);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+    ctx.strokeStyle = modeColor;
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([10, 6]);
+    ctx.beginPath();
+    ctx.arc(dest.x, dest.y, p1.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const img = this.heroImages[p1.classId];
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(dest.x, dest.y, p1.r - 2, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(img, dest.x - p1.r, dest.y - p1.r, p1.r * 2, p1.r * 2);
+      ctx.restore();
+    }
+
+    if (dist > 15) {
+      const midX = (p1.x + dest.x) / 2;
+      const midY = (p1.y + dest.y) / 2;
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = modeColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(midX - 36, midY - 14, 72, 28, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = modeColor;
+      ctx.font = '800 14px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${dist} px`, midX, midY);
+    }
     ctx.restore();
   }
 
@@ -262,78 +335,18 @@ export class ArenaRenderer {
     ctx.scale(this.scaleX || 1, this.scaleY || 1);
     this.drawArenaBackground(ctx, state);
 
-    // Cercle de portée + règle de distance + rond fantôme de prévisualisation
+    // Prévisualisation déplacement normal
     if (state.activePlayer === 'p1' && state.phase === 'move') {
       const p1 = state.heroes.p1;
       const range = state.moveMode === 'run' ? ARENA.D2 : ARENA.D1;
       const modeColor = state.moveMode === 'run' ? '#38bdf8' : '#facc15';
+      this.drawMovePreview(ctx, p1, ui?.previewMovePos, range, modeColor);
+    }
 
-      // Cercle de portée maximale
-      ctx.save();
-      ctx.strokeStyle = modeColor;
-      ctx.globalAlpha = 0.5;
-      ctx.setLineDash([12, 8]);
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(p1.x, p1.y, p1.r + range, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      // Prévisualisation du déplacement (ligne + distance + jeton fantôme)
-      if (ui && ui.previewMovePos) {
-        const dest = ui.previewMovePos;
-        const dist = Math.round(Math.hypot(dest.x - p1.x, dest.y - p1.y));
-        ctx.save();
-        ctx.strokeStyle = modeColor;
-        ctx.globalAlpha = 0.75;
-        ctx.setLineDash([8, 6]);
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(dest.x, dest.y);
-        ctx.stroke();
-
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
-        ctx.strokeStyle = modeColor;
-        ctx.lineWidth = 3.5;
-        ctx.setLineDash([10, 6]);
-        ctx.beginPath();
-        ctx.arc(dest.x, dest.y, p1.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        const img = this.heroImages[p1.classId];
-        if (img && img.complete && img.naturalWidth > 0) {
-          ctx.save();
-          ctx.globalAlpha = 0.55;
-          ctx.setLineDash([]);
-          ctx.beginPath();
-          ctx.arc(dest.x, dest.y, p1.r - 2, 0, Math.PI * 2);
-          ctx.clip();
-          ctx.drawImage(img, dest.x - p1.r, dest.y - p1.r, p1.r * 2, p1.r * 2);
-          ctx.restore();
-        }
-
-        if (dist > 15) {
-          const midX = (p1.x + dest.x) / 2;
-          const midY = (p1.y + dest.y) / 2;
-          ctx.setLineDash([]);
-          ctx.globalAlpha = 0.95;
-          ctx.fillStyle = '#0f172a';
-          ctx.strokeStyle = modeColor;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(midX - 36, midY - 14, 72, 28, 8);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = modeColor;
-          ctx.font = '800 14px Inter, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(`${dist} px`, midX, midY);
-        }
-        ctx.restore();
-      }
+    // Prévisualisation pour Pas du vide (Assassin)
+    if (state.activePlayer === 'p1' && state.phase === 'action' && ui?.isSelectingDash) {
+      const p1 = state.heroes.p1;
+      this.drawMovePreview(ctx, p1, ui.previewDashPos, ARENA.D2, '#34d399');
     }
 
     this.drawHeroToken(ctx, state.heroes.p2, this.visual.p2, state.activePlayer === 'p2', false);
