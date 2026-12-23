@@ -52,25 +52,33 @@ export function renderHomeScreen(container, store, actions) {
       <!-- Modes de jeu -->
       <div class="flex flex-col gap-2">
         <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Modes de jeu</div>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="flex flex-col gap-2">
           ${GAME_MODES.map(m => {
             const active = selectedMode === m.id;
             return `
               <button
                 data-mode-id="${m.id}"
                 ${m.enabled ? '' : 'disabled'}
-                class="mode-select-btn hud-btn p-3 rounded-2xl border text-left flex flex-col gap-1 ${
+                class="mode-select-btn hud-btn w-full px-3.5 py-3 rounded-2xl border text-left flex items-center justify-between gap-3 ${
                   active
                     ? 'border-amber-400 bg-amber-400/15 text-white'
                     : 'border-slate-800 bg-slate-900/75 text-slate-300'
                 } ${m.enabled ? '' : 'opacity-45 cursor-not-allowed'}"
               >
-                <div class="flex items-center justify-between">
-                  <span class="text-base">${m.icon || '⚔️'}</span>
-                  ${m.enabled ? '' : '<span class="text-[9px] font-bold uppercase text-slate-400">Bientôt</span>'}
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="text-xl shrink-0">${m.icon || '⚔️'}</span>
+                  <div class="min-w-0">
+                    <div class="text-xs font-black leading-tight truncate">${m.name || m.label || m.title || ''}</div>
+                    <div class="text-[10px] text-slate-400 leading-tight truncate mt-0.5">${m.subtitle || m.desc || ''}</div>
+                  </div>
                 </div>
-                <div class="text-xs font-black leading-tight">${m.label}</div>
-                <div class="text-[10px] text-slate-400 leading-tight">${m.desc || ''}</div>
+                ${
+                  m.enabled
+                    ? active
+                      ? '<span class="text-[10px] font-black uppercase text-amber-300 shrink-0">Actif</span>'
+                      : ''
+                    : '<span class="text-[9px] font-bold uppercase text-slate-400 shrink-0">Bientôt</span>'
+                }
               </button>
             `;
           }).join('')}
