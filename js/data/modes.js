@@ -4,17 +4,16 @@ export const GAME_MODES = [
     id: 'training',
     name: 'Entraînement',
     subtitle: 'Duel contre le bot (IA)',
-    icon: '🤖',
+    icon: '',
     enabled: true,
     badge: 'Disponible',
   },
-  {
+   {
     id: 'normal_1v1',
     name: 'Normal 1vs1',
     subtitle: 'Match rapide en ligne',
     icon: '⚔️',
-    enabled: false,
-    badge: 'Bientôt',
+    enabled: true,
   },
   {
     id: 'normal_2v2',
