@@ -11,6 +11,16 @@ export function renderLoadingScreen(container, matchConfig, onComplete) {
   const p1Src = p1Def.vsImage || p1Def.image;
   const p2Src = p2Def.vsImage || p2Def.image;
 
+  const modeLabels = {
+    training: 'Entraînement',
+    normal_1v1: 'Normal 1vs1',
+    normal_2v2: 'Normal 2vs2',
+    ranked: 'Classé',
+  };
+  const modeTitle = modeLabels[matchConfig.mode] || 'Entraînement';
+  const p1Name = matchConfig.p1Name || 'Joueur';
+  const p2Name = matchConfig.p2Name || (matchConfig.mode === 'training' ? 'IA Ordaly' : 'Adversaire');
+
   container.innerHTML = `
     <div class="relative w-full h-full overflow-hidden flex flex-col items-center justify-between py-8 px-4 text-center bg-[#06080d]">
       <!-- Lueurs d'ambiance derrière chaque héros -->
@@ -49,14 +59,14 @@ export function renderLoadingScreen(container, matchConfig, onComplete) {
       <!-- Haut : badge statut stylé -->
       <div class="relative z-10 flex flex-col items-center gap-1 mt-1">
         <div id="vs-status-text" class="px-5 py-1.5 rounded-full bg-slate-950/80 border border-amber-400/60 backdrop-blur-md text-xs font-black uppercase tracking-[0.26em] text-amber-200 shadow-[0_0_24px_rgba(251,191,36,0.25)]">
-          Préparation de l'arène…
+          ${modeTitle}
         </div>
         <div class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-300/80 drop-shadow">
-          ${matchConfig.mode === 'training' ? 'Mode Entraînement' : 'Duel Ordaly'}
+          Préparation de l'arène…
         </div>
       </div>
 
-      <!-- Centre : VS complet et non coupé + noms/skins remontés et centrés -->
+      <!-- Centre : VS complet et non coupé + noms/skins + pseudos bien espacés -->
       <div class="relative z-10 w-full flex flex-col items-center justify-center gap-3 pointer-events-none -mt-8">
         <div class="relative flex items-center justify-center px-4">
           <div class="w-36 h-36 rounded-full bg-amber-500/20 blur-2xl absolute"></div>
@@ -65,14 +75,20 @@ export function renderLoadingScreen(container, matchConfig, onComplete) {
           </div>
         </div>
 
-        <div class="w-full max-w-sm flex items-center justify-between px-4 drop-shadow-[0_3px_12px_rgba(0,0,0,1)]">
-          <div class="text-center">
+        <div class="w-full max-w-sm flex items-start justify-between px-4 drop-shadow-[0_3px_12px_rgba(0,0,0,1)]">
+          <div class="text-center flex flex-col items-center">
             <div class="text-xl font-black uppercase tracking-wide text-white leading-tight">${p1Def.name}</div>
             <div class="text-xs font-bold" style="color:${p1Skin.accent};">Skin : ${p1Skin.name}</div>
+            <div class="mt-6 text-xs font-black uppercase tracking-wider text-amber-200/95 bg-slate-950/60 border border-amber-400/30 rounded-full px-3 py-0.5">
+              ${p1Name}
+            </div>
           </div>
-          <div class="text-center">
+          <div class="text-center flex flex-col items-center">
             <div class="text-xl font-black uppercase tracking-wide text-white leading-tight">${p2Def.name}</div>
             <div class="text-xs font-bold" style="color:${p2Skin.accent};">Skin : ${p2Skin.name}</div>
+            <div class="mt-6 text-xs font-black uppercase tracking-wider text-red-200/95 bg-slate-950/60 border border-red-400/30 rounded-full px-3 py-0.5">
+              ${p2Name}
+            </div>
           </div>
         </div>
       </div>
@@ -104,7 +120,7 @@ export function renderLoadingScreen(container, matchConfig, onComplete) {
   const showStartButton = () => {
     if (readyShown) return;
     readyShown = true;
-    if (statusText) statusText.textContent = 'Duel prêt !';
+    if (statusText) statusText.textContent = modeTitle;
     if (loader) loader.classList.add('hidden');
     if (startBtn) startBtn.classList.remove('hidden');
   };
