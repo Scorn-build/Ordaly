@@ -256,26 +256,26 @@ export class GameController {
       const baseSelected = this.ui.selectedAction === 'base';
 
       grid.innerHTML = `
-        <button
-          data-act="base"
-          ${RulesEngine.canUseBaseAttack(s, 'p1') ? '' : 'disabled'}
-          class="hud-btn w-full py-2.5 px-3 rounded-xl border text-xs font-black tracking-wide uppercase flex items-center justify-center gap-2 ${
-            baseSelected
-              ? 'border-amber-300 bg-amber-400/30 text-amber-100 ring-2 ring-amber-400/70'
-              : 'border-amber-500/60 bg-amber-500/15 text-amber-200'
-          }"
-        >
-          <span>⚔️</span>
-          <span>Attaque de base (${def.baseAttack.rangeKey})</span>
-        </button>
-        <div class="grid grid-cols-3 gap-1.5">
+        <div class="grid grid-cols-4 gap-1.5">
+          <button
+            data-act="base"
+            ${RulesEngine.canUseBaseAttack(s, 'p1') ? '' : 'disabled'}
+            class="hud-btn py-2 px-1 rounded-xl border text-[10px] font-black uppercase flex items-center justify-center gap-1 truncate ${
+              baseSelected
+                ? 'border-amber-300 bg-amber-400/30 text-amber-100 ring-2 ring-amber-400/70'
+                : 'border-amber-500/60 bg-amber-500/15 text-amber-200'
+            }"
+          >
+            <span>⚔️</span>
+            <span class="truncate">Attaque</span>
+          </button>
           ${def.skills.map((sk, idx) => {
             const isSel = this.ui.selectedAction === idx;
             return `
               <button
                 data-act="${idx}"
                 ${RulesEngine.canUseSkill(s, 'p1', idx) ? '' : 'disabled'}
-                class="hud-btn p-2 rounded-xl border text-[10px] font-bold truncate ${
+                class="hud-btn py-2 px-1 rounded-xl border text-[10px] font-bold truncate ${
                   isSel
                     ? 'border-cyan-300 bg-cyan-400/25 text-cyan-100 ring-2 ring-cyan-400/70'
                     : 'border-slate-700 bg-slate-900 text-slate-200'
