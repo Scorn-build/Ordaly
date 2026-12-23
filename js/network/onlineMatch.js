@@ -14,11 +14,11 @@ import {
 
 // TODO: Remplace ce bloc par la config de ton projet sur https://console.firebase.google.com/
 const firebaseConfig = {
-  apiKey: 'VOTRE_API_KEY',
+  apiKey: 'AIzaSyAOLzG9wquEjvhP7U25xx3dI5Fw3rEfHbA',
   authDomain: 'ordaly-4b876.firebaseapp.com',
   databaseURL: 'https://ordaly-4b876-default-rtdb.firebaseio.com',
   projectId: 'ordaly-4b876',
-  storageBucket: 'ordaly-4b876.appspot.com',
+  storageBucket: 'ordaly-4b876.firebasestorage.app',
   messagingSenderId: 'VOTRE_MESSAGING_SENDER_ID',
   appId: 'VOTRE_APP_ID',
 };
