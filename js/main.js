@@ -142,7 +142,7 @@ function render() {
         render();
       },
       onBuyHero: (heroId, price) => {
-        if (PlayerStore.spendCoins(price)) {
+        if (PlayerStore.spendCredits(price)) {
           PlayerStore.unlockHero(heroId);
           render();
         }
@@ -160,7 +160,7 @@ function render() {
         }
       },
       onBuyTerrain: (terrainId, price) => {
-        if (PlayerStore.spendCoins(price)) {
+        if (PlayerStore.spendCredits(price)) {
           PlayerStore.unlockTerrain(terrainId);
           PlayerStore.equipTerrain(terrainId);
           render();
