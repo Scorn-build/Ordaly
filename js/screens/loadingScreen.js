@@ -35,6 +35,10 @@ export function renderLoadingScreen(container, matchConfig, onComplete) {
             p2Src
               ? `<img id="vs-img-p2" src="${p2Src}" alt="${p2Def.name}" style="transform: scale(1.78); transform-origin: center center;" onerror="this.style.display='none';" class="w-full h-full object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]" />`
               : ''
+          }
+        </div>
+      </div>
+
       <!-- Dégradé doux pour la lisibilité en haut, en bas et un fondu central sans coupure nette -->
       <div class="absolute inset-0 bg-gradient-to-b from-slate-950/85 via-transparent to-slate-950/95 pointer-events-none"></div>
       <div
