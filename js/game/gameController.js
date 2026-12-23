@@ -5,6 +5,7 @@ import { RulesEngine } from './rulesEngine.js';
 import { TacticalAI } from './ai.js';
 import { ArenaRenderer } from './renderer.js';
 import { SoundFX } from './sound.js';
+import { OnlineMatch } from '../network/onlineMatch.js';
 
 export class GameController {
   constructor(root, config, onExit) {
@@ -15,6 +16,9 @@ export class GameController {
     this.aiTimer = null;
     this.rafId = null;
 
+    this.isOnline = Boolean(config.roomId);
+    this.myRole = config.myRole || 'p1';
+
     this.mountHTML();
     this.canvas = root.querySelector('#game-canvas');
     this.renderer = new ArenaRenderer(this.canvas, {
@@ -23,7 +27,7 @@ export class GameController {
       p2SkinId: config.p2SkinId,
     });
 
-    const starter = Math.random() < 0.5 ? 'p1' : 'p2';
+    const starter = this.isOnline ? 'p1' : (Math.random() < 0.5 ? 'p1' : 'p2');
     this.state = RulesEngine.createInitialState(config.p1HeroId, starter, config.p2HeroId);
     this.ui = {
       previewMovePos: null,
@@ -41,7 +45,39 @@ export class GameController {
     this.updateHUD();
     this.lastFrame = performance.now();
     this.rafId = requestAnimationFrame(this.loop.bind(this));
-    if (this.state.activePlayer === 'p2') this.runAITurn();
+
+    if (this.isOnline) {
+      if (this.myRole === 'p1') {
+        OnlineMatch.pushState(this.config.roomId, this.state);
+      }
+      OnlineMatch.listenRoom(this.config.roomId, (roomData) => {
+        if (roomData.state) {
+          this.state = roomData.state;
+          this.updateHUD();
+          if (this.state.phase === 'ended') {
+            this.showEndScreen();
+          }
+        }
+      });
+    } else if (this.state.activePlayer === 'p2') {
+      this.runAITurn();
+    }
+  }
+
+  destroy() {
+    if (this.aiTimer) clearTimeout(this.aiTimer);
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+    if (this.isOnline) OnlineMatch.stopListening();
+  }
+
+  syncOnlineState() {
+    if (this.isOnline && this.config.roomId) {
+      OnlineMatch.pushState(this.config.roomId, this.state);
+    }
+  }
+
+  isMyTurn() {
+    return this.isOnline ? this.state.activePlayer === this.myRole : this.state.activePlayer === 'p1';
   }
 
   destroy() {
@@ -171,14 +207,28 @@ export class GameController {
     });
 
     this.root.querySelector('#btn-confirm-move')?.addEventListener('click', () => {
-      if (this.state.activePlayer !== 'p1' || this.state.phase !== 'move') return;
-      const p1 = this.state.heroes.p1;
-      const dest = this.ui.previewMovePos || { x: p1.x, y: p1.y };
-      const res = RulesEngine.applyMove(this.state, 'p1', dest.x, dest.y, this.state.moveMode);
+      if (!this.isMyTurn() || this.state.phase !== 'move') return;
+      const me = this.state.heroes[this.myRole];
+      const dest = this.ui.previewMovePos || { x: me.x, y: me.y };
+      const res = RulesEngine.applyMove(this.state, this.myRole, dest.x, dest.y, this.state.moveMode);
       if (Geometry.distCenters(res.from.x, res.from.y, res.to.x, res.to.y) > 4) this.sound.playStep();
       this.ui.previewMovePos = null;
+      this.syncOnlineState();
       this.updateHUD();
       if (res.won) this.showEndScreen();
+    });
+
+    this.root.querySelector('#btn-confirm-action')?.addEventListener('click', () => this.confirmPlayerAction());
+    this.root.querySelector('#btn-pass-turn')?.addEventListener('click', () => {
+      if (!this.isMyTurn() || this.state.phase !== 'action') return;
+      this.ui.selectedAction = null;
+      this.ui.isSelectingDash = false;
+      this.ui.previewDashPos = null;
+      this.ui.showInfo = false;
+      RulesEngine.startNextTurn(this.state);
+      this.syncOnlineState();
+      this.updateHUD();
+      if (!this.isOnline && this.state.activePlayer === 'p2') this.runAITurn();
     });
 
     this.root.querySelector('#btn-confirm-action')?.addEventListener('click', () => this.confirmPlayerAction());
@@ -270,16 +320,17 @@ export class GameController {
   }
 
   confirmPlayerAction() {
-    if (this.state.activePlayer !== 'p1' || this.state.phase !== 'action' || this.ui.selectedAction === null) return;
+    if (!this.isMyTurn() || this.state.phase !== 'action' || this.ui.selectedAction === null) return;
     const events =
       this.ui.selectedAction === 'base'
-        ? RulesEngine.applyBaseAttack(this.state, 'p1')
-        : RulesEngine.applySkill(this.state, 'p1', this.ui.selectedAction, this.ui.previewDashPos);
+        ? RulesEngine.applyBaseAttack(this.state, this.myRole)
+        : RulesEngine.applySkill(this.state, this.myRole, this.ui.selectedAction, this.ui.previewDashPos);
     this.triggerFX(events);
     this.ui.selectedAction = null;
     this.ui.isSelectingDash = false;
     this.ui.previewDashPos = null;
     this.ui.showInfo = false;
+    this.syncOnlineState();
     this.updateHUD();
     if (this.state.phase === 'ended') this.showEndScreen();
   }
