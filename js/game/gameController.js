@@ -231,18 +231,6 @@ export class GameController {
       if (!this.isOnline && this.state.activePlayer === 'p2') this.runAITurn();
     });
 
-    this.root.querySelector('#btn-confirm-action')?.addEventListener('click', () => this.confirmPlayerAction());
-    this.root.querySelector('#btn-pass-turn')?.addEventListener('click', () => {
-      if (this.state.activePlayer !== 'p1' || this.state.phase !== 'action') return;
-      this.ui.selectedAction = null;
-      this.ui.isSelectingDash = false;
-      this.ui.previewDashPos = null;
-      this.ui.showInfo = false;
-      RulesEngine.startNextTurn(this.state);
-      this.updateHUD();
-      if (this.state.activePlayer === 'p2') this.runAITurn();
-    });
-
     this.root.querySelector('#btn-skill-info')?.addEventListener('click', () => {
       this.ui.showInfo = !this.ui.showInfo;
       this.updateHUD();
@@ -260,26 +248,27 @@ export class GameController {
     });
 
     const updatePreview = (e) => {
-      if (this.state.activePlayer !== 'p1') return;
+      if (!this.isMyTurn()) return;
       const pt = this.renderer.clientToArena(e.clientX, e.clientY);
-      const p1 = this.state.heroes.p1;
+      const me = this.state.heroes[this.myRole];
+      const opp = this.state.heroes[this.myRole === 'p1' ? 'p2' : 'p1'];
       if (this.state.phase === 'move') {
         this.ui.previewMovePos = Geometry.clampDestination(
-          p1.x, p1.y, pt.x, pt.y,
+          me.x, me.y, pt.x, pt.y,
           this.state.moveMode === 'run' ? ARENA.D2 : ARENA.D1,
-          p1.r, this.state.heroes.p2
+          me.r, opp
         );
       } else if (this.state.phase === 'action' && this.ui.isSelectingDash) {
         this.ui.previewDashPos = Geometry.clampDestination(
-          p1.x, p1.y, pt.x, pt.y,
+          me.x, me.y, pt.x, pt.y,
           ARENA.D2,
-          p1.r, this.state.heroes.p2
+          me.r, opp
         );
       }
     };
 
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (this.state.activePlayer !== 'p1') return;
+      if (!this.isMyTurn()) return;
       if (this.state.phase !== 'move' && !this.ui.isSelectingDash) return;
       this.ui.isDragging = true;
       this.canvas.setPointerCapture?.(e.pointerId);
@@ -413,12 +402,12 @@ export class GameController {
     // Bouton "i" et bulle de description
     const infoBtn = this.root.querySelector('#btn-skill-info');
     const infoBox = this.root.querySelector('#skill-info-box');
-    const hasSelection = s.phase === 'action' && s.activePlayer === 'p1' && this.ui.selectedAction !== null;
+    const hasSelection = s.phase === 'action' && this.isMyTurn() && this.ui.selectedAction !== null;
     if (infoBtn && infoBox) {
       if (hasSelection) {
         infoBtn.classList.remove('hidden');
         infoBtn.classList.add('flex');
-        const def = RulesEngine.getHeroDef(p1);
+        const def = RulesEngine.getHeroDef(s.heroes[this.myRole]);
         const item = this.ui.selectedAction === 'base' ? def.baseAttack : def.skills[this.ui.selectedAction];
         if (this.ui.showInfo && item) {
           infoBox.classList.remove('hidden');
@@ -456,8 +445,13 @@ export class GameController {
     const actionHud = this.root.querySelector('#hud-action-controls');
     const aiWait = this.root.querySelector('#hud-ai-wait');
 
-    if (s.activePlayer === 'p2' && s.phase !== 'ended') {
-      moveHud.classList.add('hidden'); actionHud.classList.add('hidden'); aiWait.classList.remove('hidden'); aiWait.classList.add('flex'); return;
+    if (!this.isMyTurn() && s.phase !== 'ended') {
+      moveHud.classList.add('hidden');
+      actionHud.classList.add('hidden');
+      aiWait.classList.remove('hidden');
+      aiWait.classList.add('flex');
+      aiWait.textContent = this.isOnline ? "Tour de l'adversaire…" : "L'IA (P2) joue…";
+      return;
     }
     aiWait.classList.add('hidden'); aiWait.classList.remove('flex');
 
@@ -465,7 +459,8 @@ export class GameController {
       moveHud.classList.remove('hidden'); actionHud.classList.add('hidden'); actionHud.classList.remove('flex');
     } else if (s.phase === 'action') {
       moveHud.classList.add('hidden'); actionHud.classList.remove('hidden'); actionHud.classList.add('flex');
-      const def = RulesEngine.getHeroDef(p1);
+      const me = s.heroes[this.myRole];
+      const def = RulesEngine.getHeroDef(me);
       const grid = this.root.querySelector('#action-skills-grid');
       const baseSelected = this.ui.selectedAction === 'base';
 
@@ -473,7 +468,7 @@ export class GameController {
         <div class="grid grid-cols-4 gap-1.5">
           <button
             data-act="base"
-            ${RulesEngine.canUseBaseAttack(s, 'p1') ? '' : 'disabled'}
+            ${RulesEngine.canUseBaseAttack(s, this.myRole) ? '' : 'disabled'}
             class="hud-btn py-2 px-1 rounded-xl border text-[10px] font-black uppercase flex items-center justify-center gap-1 truncate ${
               baseSelected
                 ? 'border-amber-300 bg-amber-400/30 text-amber-100 ring-2 ring-amber-400/70'
@@ -488,7 +483,7 @@ export class GameController {
             return `
               <button
                 data-act="${idx}"
-                ${RulesEngine.canUseSkill(s, 'p1', idx) ? '' : 'disabled'}
+                ${RulesEngine.canUseSkill(s, this.myRole, idx) ? '' : 'disabled'}
                 class="hud-btn py-2 px-1 rounded-xl border text-[10px] font-bold truncate ${
                   isSel
                     ? 'border-cyan-300 bg-cyan-400/25 text-cyan-100 ring-2 ring-cyan-400/70'
