@@ -12,13 +12,58 @@ import {
 function rollCageReward(store) {
   const roll = Math.random();
 
-  // 5% de chance : Terrain (uniquement ceux non possédés, sinon fallback skin)
-  if (roll < 0.05) {
+  // 4% (entre 2 et 5%) : Héros (doublon -> remboursement 250 pièces)
+  if (roll < 0.04) {
+    const pickedHero = HERO_LIST[Math.floor(Math.random() * HERO_LIST.length)];
+    const alreadyOwned = (store.unlockedHeroes || []).includes(pickedHero.id);
+    if (alreadyOwned) {
+      return { type: 'duplicate_hero', item: pickedHero, refund: DUPLICATE_HERO_REFUND };
+    }
+    return { type: 'hero', item: pickedHero };
+  }
+
+  // 8% (entre 5 et 10%) : Terrain (0.04 -> 0.12)
+  if (roll < 0.12) {
     const lockedTerrains = SHOP_TERRAINS.filter(t => t.id !== 'default' && !(store.ownedTerrains || []).includes(t.id));
     if (lockedTerrains.length > 0) {
       const picked = lockedTerrains[Math.floor(Math.random() * lockedTerrains.length)];
       return { type: 'terrain', item: picked };
     }
+  }
+
+  // 15% : Skin Rare (0.12 -> 0.27)
+  if (roll < 0.27) {
+    const rareSkins = SHOP_SKINS.filter(
+      s => s.id !== 'default' && !s.rankedOnly && s.rarity === 'rare' && !(store.ownedSkins?.[s.heroId] || []).includes(s.id)
+    );
+    if (rareSkins.length > 0) {
+      const pickedSkin = rareSkins[Math.floor(Math.random() * rareSkins.length)];
+      return { type: 'skin', item: pickedSkin };
+    }
+  }
+
+  // 30% : Skin Basique / Commun (0.27 -> 0.57)
+  if (roll < 0.57) {
+    const basicSkins = SHOP_SKINS.filter(
+      s => s.id !== 'default' && !s.rankedOnly && (s.rarity === 'common' || s.rarity === 'basic') && !(store.ownedSkins?.[s.heroId] || []).includes(s.id)
+    );
+    // Secours : si aucun skin basique non possédé, on prend un autre skin non légendaire dispo
+    const fallbackSkins = basicSkins.length > 0
+      ? basicSkins
+      : SHOP_SKINS.filter(s => s.id !== 'default' && !s.rankedOnly && s.rarity !== 'rare' && !(store.ownedSkins?.[s.heroId] || []).includes(s.id));
+    if (fallbackSkins.length > 0) {
+      const pickedSkin = fallbackSkins[Math.floor(Math.random() * fallbackSkins.length)];
+      return { type: 'skin', item: pickedSkin };
+    }
+  }
+
+  // 43% restant : Petites récompenses (pièces & crédits bonus)
+  const bonusRoll = Math.random();
+  if (bonusRoll < 0.45) return { type: 'coins', refund: 100, label: 'Petite bourse (+100 🪙)' };
+  if (bonusRoll < 0.75) return { type: 'coins', refund: 180, label: 'Bourse moyenne (+180 🪙)' };
+  if (bonusRoll < 0.90) return { type: 'coins', refund: 250, label: 'Grosse bourse (+250 🪙)' };
+  return { type: 'credits', amount: 25, label: 'Éclats de cristal (+25 💎)' };
+}
   }
 
   // 15% de chance : Héros (peut tomber sur un doublon -> remboursement 250 pièces, aucun autre héros débloqué)
@@ -65,12 +110,12 @@ export function renderShopScreen(container, store, actions) {
                 ? 'border-amber-400 bg-amber-400/20 text-amber-200'
                 : 'border-slate-800 bg-slate-900/75 text-slate-400'
             }"
-          >
-            ${t.label}
-          </button>
-        `
-          )
-          .join('')}
+      <div class="w-full grid grid-cols-2 gap-1.5 text-[10px] font-bold">
+        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-purple-300">Héros • 4%</div>
+        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-amber-300">Terrain • 8%</div>
+        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-sky-300">Skin Rare • 15%</div>
+        <div class="rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-slate-300">Skin Basique • 30%</div>
+        <div class="col-span-2 rounded-lg bg-slate-950/70 border border-slate-800 py-1.5 text-emerald-300">Bonus Pièces / Crédits • 43%</div>
       </div>
     `;
   };
@@ -111,16 +156,17 @@ export function renderShopScreen(container, store, actions) {
       ${HERO_LIST.map(h => {
         const owned = (store.unlockedHeroes || []).includes(h.id);
         const price = HERO_PRICES_CREDITS[h.id] || 800;
-        const canAfford = (store.credits || 0) >= price;
-        return `
-          <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
-            <div class="flex items-center gap-2">
-              <div class="w-11 h-11 rounded-xl bg-slate-950 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
-                ${
-                  h.image
-                    ? `<img src="${h.image}" alt="${h.name}" onerror="this.style.display='none';" class="w-full h-full object-cover" />`
-                    : `<span class="text-xl">${h.glyph}</span>`
-                }
+    } else if (reward.type === 'credits') {
+      store.credits = (store.credits || 0) + reward.amount;
+      icon = '💎';
+      title = reward.label || `+${reward.amount} Crédits !`;
+      desc = `Un petit bonus de crédits pour la boutique.`;
+    } else {
+      store.coins += reward.refund;
+      icon = '🪙';
+      title = reward.label || `Bonus de pièces`;
+      desc = `Vous remportez +${reward.refund} pièces !`;
+    }
               </div>
               <div class="min-w-0">
                 <div class="text-xs font-black text-white truncate">${h.name}</div>
