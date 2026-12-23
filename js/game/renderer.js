@@ -22,7 +22,7 @@ export class ArenaRenderer {
       }
     });
 
-    // Préchargement des images du terrain et de l'autel (.png)
+    // Préchargement des images du terrain et de l'autel
     this.terrainImage = new Image();
     this.terrainImage.src = 'assets/images/terrains/terrain.jpg';
     this.altarImage = new Image();
@@ -43,10 +43,10 @@ export class ArenaRenderer {
     if (!wrapper) return;
     const rect = wrapper.getBoundingClientRect();
     const aspect = ARENA.W / ARENA.H;
-    let cssW = Math.max(240, rect.width - 8);
+    let cssW = Math.max(180, rect.width - 8);
     let cssH = cssW / aspect;
     if (cssH > rect.height - 8) {
-      cssH = Math.max(300, rect.height - 8);
+      cssH = Math.max(180, rect.height - 8);
       cssW = cssH * aspect;
     }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -57,6 +57,16 @@ export class ArenaRenderer {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.scaleX = cssW / ARENA.W;
     this.scaleY = cssH / ARENA.H;
+  }
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.style.width = `${Math.floor(cssW)}px`;
+    this.canvas.style.height = `${Math.floor(cssH)}px`;
+    this.canvas.width = Math.floor(cssW * dpr);
+    this.canvas.height = Math.floor(cssH * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const scale = Math.min(cssW / ARENA.W, cssH / ARENA.H);
+    this.scaleX = scale;
+    this.scaleY = scale;
   }
 
   clientToArena(clientX, clientY) {
@@ -111,6 +121,30 @@ export class ArenaRenderer {
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ARENA.W, y); ctx.stroke();
       }
     }
+
+    // Dégradé sombre (vignettage) autour de tous les terrains pour fondre les bords avec le fond
+    const vigRad = ctx.createRadialGradient(
+      ARENA.W * 0.5, ARENA.H * 0.5, ARENA.W * 0.32,
+      ARENA.W * 0.5, ARENA.H * 0.5, ARENA.H * 0.62
+    );
+    vigRad.addColorStop(0, 'rgba(6, 8, 13, 0)');
+    vigRad.addColorStop(0.7, 'rgba(6, 8, 13, 0.25)');
+    vigRad.addColorStop(1, 'rgba(6, 8, 13, 0.88)');
+    ctx.fillStyle = vigRad;
+    ctx.fillRect(0, 0, ARENA.W, ARENA.H);
+
+    // Fondu doux en haut et en bas pour lier avec le HUD flottant et les bords d'écran
+    const topFade = ctx.createLinearGradient(0, 0, 0, 220);
+    topFade.addColorStop(0, 'rgba(6, 8, 13, 0.92)');
+    topFade.addColorStop(1, 'rgba(6, 8, 13, 0)');
+    ctx.fillStyle = topFade;
+    ctx.fillRect(0, 0, ARENA.W, 220);
+
+    const botFade = ctx.createLinearGradient(0, ARENA.H - 220, 0, ARENA.H);
+    botFade.addColorStop(0, 'rgba(6, 8, 13, 0)');
+    botFade.addColorStop(1, 'rgba(6, 8, 13, 0.92)');
+    ctx.fillStyle = botFade;
+    ctx.fillRect(0, ARENA.H - 220, ARENA.W, 220);
 
     ctx.strokeStyle = 'rgba(217, 179, 108, 0.16)';
     ctx.setLineDash([10, 10]);
