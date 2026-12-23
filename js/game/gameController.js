@@ -200,14 +200,21 @@ export class GameController {
         this.updateHUD();
         if (res.won) { this.showEndScreen(); return; }
       }
-      this.aiTimer = setTimeout(() => {
+      const doNextAction = () => {
+        if (this.state.phase === 'ended') return;
         const act = TacticalAI.chooseAction(this.state);
+        if (act.type === 'pass') {
+          RulesEngine.startNextTurn(this.state);
+          this.updateHUD();
+          return;
+        }
         if (act.type === 'base') this.triggerFX(RulesEngine.applyBaseAttack(this.state, 'p2'));
         else if (act.type === 'skill') this.triggerFX(RulesEngine.applySkill(this.state, 'p2', act.index, act.target || null));
-        if (this.state.phase === 'ended') { this.updateHUD(); this.showEndScreen(); return; }
-        RulesEngine.startNextTurn(this.state);
         this.updateHUD();
-      }, 450);
+        if (this.state.phase === 'ended') { this.showEndScreen(); return; }
+        this.aiTimer = setTimeout(doNextAction, 450);
+      };
+      this.aiTimer = setTimeout(doNextAction, 450);
     }, 450);
   }
 
