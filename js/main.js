@@ -2,6 +2,7 @@
 import { PlayerStore } from './state/playerStore.js';
 import { HERO_LIST } from './data/heroes.js';
 import { renderCageScreen } from './screens/cageScreen.js';
+import { renderStarterHeroScreen } from './screens/starterHeroScreen.js';
 import { renderHomeScreen } from './screens/homeScreen.js';
 import { renderCollectionScreen } from './screens/collectionScreen.js';
 import { renderShopScreen } from './screens/shopScreen.js';
@@ -13,7 +14,8 @@ import { OnlineMatch } from './network/onlineMatch.js';
 const appRoot = document.getElementById('app-shell');
 const store = PlayerStore.load();
 
-let currentScreen = store.starterCageOpened ? 'home' : 'cage';
+// Au tout premier lancement (ou sans héros débloqué), on affiche le choix du héros de départ
+let currentScreen = (store.starterCageOpened && store.unlockedHeroes.length > 0) ? 'home' : 'starter';
 let activeGame = null;
 
 function setScreen(screenName) {
@@ -53,7 +55,7 @@ function renderNavBar(show) {
 function launchMatch() {
   const p1HeroId = store.selectedHero || store.unlockedHeroes[0];
   if (!p1HeroId) {
-    setScreen('cage');
+    setScreen('starter');
     return;
   }
   const aiPool = HERO_LIST.map(h => h.id);
@@ -75,7 +77,7 @@ function launchMatch() {
     currentScreen = 'game';
     appRoot.innerHTML = '';
     activeGame = new GameController(appRoot, matchConfig, (p1Won) => {
-      // Récompense de fin de partie
+      // Récompense de fin de partie en entraînement
       PlayerStore.addCoins(p1Won ? 50 : 15);
       OnlineMatch.stopListening();
       activeGame = null;
@@ -87,7 +89,7 @@ function launchMatch() {
 function openOnlineLobby() {
   const heroId = store.selectedHero || store.unlockedHeroes[0];
   if (!heroId) {
-    setScreen('cage');
+    setScreen('starter');
     return;
   }
 
@@ -219,8 +221,8 @@ function launchOnlineMatch(matchConfig) {
   renderLoadingScreen(content, matchConfig, () => {
     currentScreen = 'game';
     appRoot.innerHTML = '';
-    activeGame = new GameController(appRoot, matchConfig, (p1Won) => {
-      PlayerStore.addCoins(p1Won ? 50 : 15);
+    activeGame = new GameController(appRoot, matchConfig, () => {
+      // Pas de gain de pièces en mode Normal 1vs1 pour l'instant
       OnlineMatch.stopListening();
       activeGame = null;
       setScreen('home');
@@ -241,7 +243,15 @@ function render() {
     btn.addEventListener('click', () => setScreen(btn.dataset.nav));
   });
 
-  if (currentScreen === 'cage') {
+  if (currentScreen === 'starter') {
+    renderStarterHeroScreen(content, (heroId) => {
+      PlayerStore.unlockHero(heroId);
+      PlayerStore.selectHero(heroId);
+      store.starterCageOpened = true;
+      PlayerStore.save();
+      setScreen('home');
+    });
+  } else if (currentScreen === 'cage') {
     renderCageScreen(content, store, {
       onNavigate: setScreen,
       onCageOpened: (heroId, alreadyOwned, bonusCoins) => {
@@ -289,39 +299,7 @@ function render() {
   } else if (currentScreen === 'shop') {
     renderShopScreen(content, store, {
       onNavigate: setScreen,
-      onChangeShopTab: (tab) => {
-        store.shopTab = tab;
-        render();
-      },
-      onBuyHero: (heroId, price) => {
-        if (PlayerStore.spendCredits(price)) {
-          PlayerStore.unlockHero(heroId);
-          render();
-        }
-      },
-      onBuyRandomCage: (price) => {
-        if (PlayerStore.spendCoins(price)) {
-          setScreen('cage');
-        }
-      },
-      onBuySkin: (heroId, skinId, price) => {
-        if (PlayerStore.spendCoins(price)) {
-          PlayerStore.unlockSkin(heroId, skinId);
-          PlayerStore.equipSkin(heroId, skinId);
-          render();
-        }
-      },
-      onBuyTerrain: (terrainId, price) => {
-        if (PlayerStore.spendCredits(price)) {
-          PlayerStore.unlockTerrain(terrainId);
-          PlayerStore.equipTerrain(terrainId);
-          render();
-        }
-      },
-      onEquipTerrain: (terrainId) => {
-        PlayerStore.equipTerrain(terrainId);
-        render();
-      },
+      onSave: () => PlayerStore.save(),
     });
   } else if (currentScreen === 'ranked') {
     renderRankedScreen(content, {
