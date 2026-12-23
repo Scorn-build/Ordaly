@@ -53,7 +53,8 @@ export function renderCageScreen(container, store, actions) {
       const picked = pool[Math.floor(Math.random() * pool.length)];
       const alreadyOwned = store.unlockedHeroes.includes(picked.id);
 
-      visual.textContent = picked.glyph;
+      visual.innerHTML = `<img src="${picked.image}" alt="${picked.name}" class="w-full h-full object-cover" />`;
+
       visual.classList.remove('scale-110');
 
       if (alreadyOwned) {
