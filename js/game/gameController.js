@@ -46,7 +46,7 @@ export class GameController {
       <div class="relative w-full h-full overflow-hidden">
         <!-- Arène plein écran en arrière-plan -->
         <main id="arena-wrapper" class="absolute inset-0 w-full h-full flex items-center justify-center p-0">
-          <canvas id="game-canvas" class="w-full h-full block" style="border:none;box-shadow:none;border-radius:0;"></canvas>
+          <canvas id="game-canvas" class="w-full h-full block" style="border-top:none;border-bottom:none;border-left:1px solid rgba(250,204,21,0.35);border-right:1px solid rgba(250,204,21,0.35);box-shadow:none;border-radius:0;"></canvas>
         </main>
 
         <!-- HUD du haut flottant, quasi transparent -->
