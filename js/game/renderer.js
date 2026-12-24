@@ -254,9 +254,51 @@ export class ArenaRenderer {
       ctx.setLineDash([]);
     }
     if (hero.trapped) {
-      ctx.strokeStyle = '#c084fc';
+      // Chaînes roses et violettes croisées par-dessus le jeton ennemi
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Lueur runique violette autour du jeton
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.55)';
       ctx.lineWidth = 4;
-      ctx.strokeRect(x - r - 6, y - r - 6, (r + 6) * 2, (r + 6) * 2);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 4, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const drawChain = (angle, color1, color2) => {
+        ctx.save();
+        ctx.rotate(angle);
+        const len = r + 14;
+        const step = 16;
+        let idx = 0;
+        for (let cx = -len; cx <= len - step; cx += step) {
+          const isEven = idx % 2 === 0;
+          ctx.strokeStyle = isEven ? color1 : color2;
+          ctx.lineWidth = isEven ? 5.5 : 4.5;
+          ctx.shadowColor = isEven ? color1 : color2;
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.ellipse(cx + step / 2, 0, 9.5, isEven ? 5.5 : 3.2, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          idx++;
+        }
+        ctx.restore();
+      };
+
+      // Deux chaînes croisées en X (rose & violet)
+      drawChain(Math.PI / 4, '#f472b6', '#a855f7');
+      drawChain(-Math.PI / 4, '#c084fc', '#ec4899');
+
+      // Petit cadenas / sceau lumineux au croisement
+      ctx.fillStyle = '#3b0764';
+      ctx.strokeStyle = '#f472b6';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
     }
     // Marqueur visuel Drain de vie bien visible sur l'ennemi
     if (hero.drained || hero.drainStage > 0) {
@@ -430,20 +472,32 @@ export class ArenaRenderer {
       ctx.save();
       if (a.style === 'beam') {
         const alpha = 1 - p;
-        ctx.strokeStyle = a.color;
-        ctx.globalAlpha = alpha * 0.9;
-        ctx.lineWidth = 18 * (1 - p * 0.5);
+        // Aura externe violette
+        ctx.strokeStyle = '#9333ea';
+        ctx.globalAlpha = alpha * 0.75;
+        ctx.lineWidth = 30 * (1 - p * 0.35);
         ctx.lineCap = 'round';
-        ctx.shadowColor = a.color;
-        ctx.shadowBlur = 22;
+        ctx.shadowColor = '#a855f7';
+        ctx.shadowBlur = 28;
         ctx.beginPath();
         ctx.moveTo(a.fromX, a.fromY);
         ctx.lineTo(a.toX, a.toY);
         ctx.stroke();
 
-        // Cœur blanc lumineux
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 6 * (1 - p * 0.5);
+        // Couche intermédiaire améthyste/magenta
+        ctx.strokeStyle = '#c084fc';
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.lineWidth = 16 * (1 - p * 0.4);
+        ctx.beginPath();
+        ctx.moveTo(a.fromX, a.fromY);
+        ctx.lineTo(a.toX, a.toY);
+        ctx.stroke();
+
+        // Cœur noir profond du Rayon Noir
+        ctx.strokeStyle = '#09040f';
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = 8 * (1 - p * 0.45);
+        ctx.shadowBlur = 0;
         ctx.beginPath();
         ctx.moveTo(a.fromX, a.fromY);
         ctx.lineTo(a.toX, a.toY);
