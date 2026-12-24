@@ -383,7 +383,14 @@ export class GameController {
       if (att && def && (ev.type === 'gem_stolen' || ev.type === 'gem_destroyed' || ev.type === 'shield_broken' || ev.type === 'elimination')) {
         const heroColor = ev.skillId === 'rayon_noir' ? '#a855f7' : (RulesEngine.getHeroDef(att).color || '#facc15');
         const isMelee = att.classId === 'assassin' || att.classId === 'ogre';
-        const style = ev.skillId === 'rayon_noir' ? 'beam' : isMelee ? 'slash' : 'projectile';
+
+        let style = isMelee ? 'slash' : 'projectile';
+        if (ev.skillId === 'rayon_noir') style = 'beam';
+        else if (ev.skillId === 'double_dagues') style = 'double_slash';
+        else if (ev.skillId === 'drain_de_vie') style = 'drain_skulls';
+        else if (ev.skillId === 'fureur') style = 'shatter_gem';
+        else if (ev.skillId === 'coup_de_tete') style = 'stun_stars';
+
         this.renderer.spawnAttackFX(att.x, att.y, def.x, def.y, style, heroColor);
       }
 
