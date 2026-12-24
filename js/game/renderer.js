@@ -102,22 +102,22 @@ export class ArenaRenderer {
       t: 0,
       dur:
         style === 'beam'
-          ? 0.42
+          ? 0.62
           : style === 'drain_skulls'
-            ? 0.72
+            ? 0.95
             : style === 'stun_stars'
-              ? 0.85
+              ? 1.15
               : style === 'shatter_gem'
-                ? 0.65
+                ? 0.85
                 : style === 'double_slash'
-                  ? 0.40
+                  ? 0.52
                   : style === 'slash'
-                    ? 0.28
-                    : 0.26,
+                    ? 0.30
+                    : 0.28,
       hitBurstDone: false,
     });
-    this.shakeTime = style === 'beam' || style === 'shatter_gem' ? 0.26 : 0.14;
-    this.shakeIntensity = style === 'beam' ? 9 : style === 'slash' || style === 'double_slash' || style === 'shatter_gem' ? 8 : 5;
+    this.shakeTime = style === 'beam' || style === 'shatter_gem' ? 0.35 : style === 'double_slash' || style === 'stun_stars' ? 0.24 : 0.14;
+    this.shakeIntensity = style === 'beam' ? 12 : style === 'shatter_gem' ? 11 : style === 'slash' || style === 'double_slash' ? 9 : 6;
   }
 
   drawArenaBackground(ctx, state) {
@@ -484,146 +484,326 @@ export class ArenaRenderer {
 
       ctx.save();
       if (a.style === 'beam') {
-        const alpha = 1 - p;
+        const alpha = p < 0.7 ? 1 : (1 - p) / 0.3;
+        const pulse = 1 + Math.sin(this.time * 45) * 0.18;
+        const dx = a.toX - a.fromX;
+        const dy = a.toY - a.fromY;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const nx = -dy / len;
+        const ny = dx / len;
+
+        // Vortex d'ombre au départ (Magicien)
+        ctx.save();
+        ctx.translate(a.fromX, a.fromY);
+        ctx.rotate(this.time * 10);
+        ctx.strokeStyle = '#c084fc';
+        ctx.globalAlpha = alpha * 0.8;
+        ctx.lineWidth = 4;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath();
+        ctx.arc(0, 0, ARENA.HERO_R + 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
         // Halo externe géant violet électrique
         ctx.strokeStyle = '#7e22ce';
-        ctx.globalAlpha = alpha * 0.65;
-        ctx.lineWidth = 58 * (1 - p * 0.3);
+        ctx.globalAlpha = alpha * 0.55;
+        ctx.lineWidth = 68 * pulse * (1 - p * 0.2);
         ctx.lineCap = 'round';
         ctx.shadowColor = '#a855f7';
-        ctx.shadowBlur = 40;
+        ctx.shadowBlur = 45;
         ctx.beginPath();
         ctx.moveTo(a.fromX, a.fromY);
         ctx.lineTo(a.toX, a.toY);
         ctx.stroke();
 
         // Couche intermédiaire améthyste/magenta vibrante
-        ctx.strokeStyle = '#c084fc';
-        ctx.globalAlpha = alpha * 0.92;
-        ctx.lineWidth = 34 * (1 - p * 0.35);
+        ctx.strokeStyle = '#d946ef';
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.lineWidth = 36 * pulse;
         ctx.beginPath();
         ctx.moveTo(a.fromX, a.fromY);
         ctx.lineTo(a.toX, a.toY);
         ctx.stroke();
 
         // Cœur noir profond massif du Rayon Noir
-        ctx.strokeStyle = '#07020c';
+        ctx.strokeStyle = '#05010a';
         ctx.globalAlpha = alpha;
-        ctx.lineWidth = 20 * (1 - p * 0.4);
+        ctx.lineWidth = 22 * (1 - p * 0.25);
         ctx.shadowBlur = 0;
         ctx.beginPath();
         ctx.moveTo(a.fromX, a.fromY);
         ctx.lineTo(a.toX, a.toY);
         ctx.stroke();
 
-        // Ligne fine blanche/rose pulsante au centre
+        // Éclairs violets crépitants en zigzag autour du rayon
         ctx.strokeStyle = '#f5d0fe';
-        ctx.globalAlpha = alpha * 0.7;
-        ctx.lineWidth = 4;
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.lineWidth = 3.5;
+        ctx.shadowColor = '#e879f9';
+        ctx.shadowBlur = 16;
+        const segments = 10;
         ctx.beginPath();
         ctx.moveTo(a.fromX, a.fromY);
+        for (let s = 1; s < segments; s++) {
+          const tSeg = s / segments;
+          const jitter = Math.sin(this.time * 60 + s * 4.7) * 26 * alpha;
+          ctx.lineTo(a.fromX + dx * tSeg + nx * jitter, a.fromY + dy * tSeg + ny * jitter);
+        }
         ctx.lineTo(a.toX, a.toY);
         ctx.stroke();
+
+        // Onde de choc violette à l'impact
+        ctx.strokeStyle = '#e879f9';
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.lineWidth = 6 * (1 - p);
+        ctx.beginPath();
+        ctx.arc(a.toX, a.toY, ARENA.HERO_R * (0.8 + p * 1.4), 0, Math.PI * 2);
+        ctx.stroke();
       } else if (a.style === 'double_slash') {
-        // Deux gros slashs croisés bien marqués (X)
         const baseAngle = Math.atan2(a.toY - a.fromY, a.toX - a.fromX);
-        const drawSlashArc = (angleOffset, progress, col) => {
+
+        // Silhouette / flash de dash vert entre l'Assassin et la cible
+        if (p < 0.45) {
+          const dp = p / 0.45;
+          const gx = a.fromX + (a.toX - a.fromX) * dp;
+          const gy = a.fromY + (a.toY - a.fromY) * dp;
+          ctx.save();
+          ctx.globalAlpha = 0.45 * (1 - dp);
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 24;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(a.fromX, a.fromY);
+          ctx.lineTo(gx, gy);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const drawBladeSlash = (angleOffset, progress, col, coreCol) => {
           if (progress <= 0 || progress >= 1) return;
           ctx.save();
           ctx.translate(a.toX, a.toY);
           ctx.rotate(baseAngle + angleOffset);
+
+          // Halo externe du coup de dague
           ctx.strokeStyle = col;
-          ctx.globalAlpha = 1 - progress;
-          ctx.lineWidth = 14 * (1 - progress * 0.55);
+          ctx.globalAlpha = (1 - progress) * 0.9;
+          ctx.lineWidth = 22 * (1 - progress * 0.55);
           ctx.lineCap = 'round';
           ctx.shadowColor = col;
-          ctx.shadowBlur = 22;
+          ctx.shadowBlur = 28;
           ctx.beginPath();
-          ctx.arc(-14, 0, ARENA.HERO_R + 24, -1.25 + progress * 0.5, 1.25 - progress * 0.25);
+          ctx.arc(-18, 0, ARENA.HERO_R + 30, -1.35 + progress * 0.55, 1.35 - progress * 0.2);
           ctx.stroke();
+
+          // Cœur blanc ultra-tranchant de la lame
+          ctx.strokeStyle = coreCol;
+          ctx.globalAlpha = 1 - progress;
+          ctx.lineWidth = 6 * (1 - progress * 0.4);
+          ctx.beginPath();
+          ctx.arc(-18, 0, ARENA.HERO_R + 30, -1.25 + progress * 0.55, 1.25 - progress * 0.2);
+          ctx.stroke();
+
+          // Étincelles de coupe
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          for (let e = 0; e < 3; e++) {
+            const ea = -0.7 + e * 0.7;
+            const er = ARENA.HERO_R + 32 + progress * 38;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ea) * (er - 10) - 18, Math.sin(ea) * (er - 10));
+            ctx.lineTo(Math.cos(ea) * (er + 8) - 18, Math.sin(ea) * (er + 8));
+            ctx.stroke();
+          }
           ctx.restore();
         };
-        const p1 = Math.min(1, p * 1.45);
-        const p2 = Math.max(0, Math.min(1, (p - 0.25) * 1.45));
-        drawSlashArc(-0.55, p1, '#34d399');
-        drawSlashArc(0.55, p2, '#a7f3d0');
+
+        drawBladeSlash(-0.62, Math.min(1, p * 1.45), '#10b981', '#ecfdf5');
+        drawBladeSlash(0.62, Math.max(0, Math.min(1, (p - 0.22) * 1.45)), '#34d399', '#ffffff');
       } else if (a.style === 'drain_skulls') {
-        // 5 crânes violets aspirés de la cible vers l'Occultiste
-        const skullCount = 5;
+        const perpX = -(a.toY - a.fromY);
+        const perpY = a.toX - a.fromX;
+        const perpLen = Math.max(1, Math.hypot(perpX, perpY));
+        const nx = perpX / perpLen;
+        const ny = perpY / perpLen;
+
+        // Lien d'âme violet ondulant qui relie les deux héros pendant l'aspiration
+        ctx.save();
+        ctx.strokeStyle = '#e879f9';
+        ctx.globalAlpha = (p < 0.8 ? 0.65 : (1 - p) * 3) * 0.8;
+        ctx.lineWidth = 10 * (1 - p * 0.4);
+        ctx.shadowColor = '#d946ef';
+        ctx.shadowBlur = 22;
+        ctx.beginPath();
+        ctx.moveTo(a.toX, a.toY);
+        for (let s = 1; s <= 12; s++) {
+          const ts = s / 12;
+          const wave = Math.sin(ts * Math.PI * 3 - this.time * 18) * 18 * Math.sin(ts * Math.PI);
+          ctx.lineTo(a.toX + (a.fromX - a.toX) * ts + nx * wave, a.toY + (a.fromY - a.toY) * ts + ny * wave);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // 6 crânes entourés d'une aura spectrale aspirés vers l'Occultiste
+        const skullCount = 6;
         for (let k = 0; k < skullCount; k++) {
-          const delay = k * 0.12;
-          const sp = Math.max(0, Math.min(1, (p - delay) / (1 - delay * 0.5)));
+          const delay = k * 0.1;
+          const sp = Math.max(0, Math.min(1, (p - delay) / (1 - delay * 0.45)));
           if (sp <= 0 || sp >= 1) continue;
           const ease = sp * sp;
-          const perpX = -(a.toY - a.fromY);
-          const perpY = a.toX - a.fromX;
-          const perpLen = Math.max(1, Math.hypot(perpX, perpY));
-          const wave = Math.sin(sp * Math.PI * 2 + k * 1.4) * 28;
-          const sx = a.toX + (a.fromX - a.toX) * ease + (perpX / perpLen) * wave;
-          const sy = a.toY + (a.fromY - a.toY) * ease + (perpY / perpLen) * wave;
+          const wave = Math.sin(sp * Math.PI * 2.5 + k * 1.3) * 34;
+          const sx = a.toX + (a.fromX - a.toX) * ease + nx * wave;
+          const sy = a.toY + (a.fromY - a.toY) * ease + ny * wave;
 
           ctx.save();
-          ctx.globalAlpha = sp < 0.15 ? sp / 0.15 : 1 - (sp - 0.75) / 0.25;
-          ctx.shadowColor = '#e879f9';
-          ctx.shadowBlur = 16;
-          ctx.font = `${Math.round(28 - sp * 8)}px sans-serif`;
+          ctx.globalAlpha = sp < 0.15 ? sp / 0.15 : 1 - (sp - 0.72) / 0.28;
+          // Aura spectrale ronde derrière chaque crâne
+          ctx.fillStyle = 'rgba(192, 132, 252, 0.35)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, 20 - sp * 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.shadowColor = '#f0abfc';
+          ctx.shadowBlur = 18;
+          ctx.font = `${Math.round(30 - sp * 9)}px sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('💀', sx, sy);
           ctx.restore();
         }
       } else if (a.style === 'shatter_gem') {
-        // Gemme rouge/dorée qui éclate en 6 fragments
         const cx = a.toX;
         const cy = a.toY - 12;
-        const shards = [
-          { dx: -1, dy: -1.1, rot: -0.9 },
-          { dx: 1.0, dy: -1.0, rot: 0.8 },
-          { dx: -1.3, dy: 0.2, rot: -1.4 },
-          { dx: 1.3, dy: 0.3, rot: 1.2 },
-          { dx: -0.6, dy: 1.2, rot: -0.6 },
-          { dx: 0.7, dy: 1.1, rot: 0.7 },
-        ];
-        const spread = Math.pow(p, 0.7) * 78;
+
+        // Onde de choc brûlante rouge/orange
         ctx.save();
-        ctx.globalAlpha = 1 - p;
-        shards.forEach((s) => {
+        ctx.strokeStyle = '#fb923c';
+        ctx.globalAlpha = (1 - p) * 0.85;
+        ctx.lineWidth = 8 * (1 - p);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18 + p * 120, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Phase 1 (0 -> 0.25) : grosse gemme rouge/dorée qui grossit et se fissure
+        if (p < 0.25) {
+          const gp = p / 0.25;
+          const sc = 0.6 + gp * 0.65;
           ctx.save();
-          ctx.translate(cx + s.dx * spread, cy + s.dy * spread);
-          ctx.rotate(s.rot * p * 2.5);
+          ctx.translate(cx, cy);
+          ctx.scale(sc, sc);
           ctx.fillStyle = '#ef4444';
           ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 3;
           ctx.shadowColor = '#f97316';
-          ctx.shadowBlur = 14;
+          ctx.shadowBlur = 24;
           ctx.beginPath();
-          ctx.moveTo(0, -14);
-          ctx.lineTo(10, 0);
-          ctx.lineTo(0, 14);
-          ctx.lineTo(-10, 0);
+          ctx.moveTo(0, -32);
+          ctx.lineTo(22, 0);
+          ctx.lineTo(0, 32);
+          ctx.lineTo(-22, 0);
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
+
+          // Fissure lumineuse au centre
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-4, -22);
+          ctx.lineTo(6, -4);
+          ctx.lineTo(-5, 10);
+          ctx.lineTo(3, 24);
+          ctx.stroke();
           ctx.restore();
-        });
-        ctx.restore();
+        } else {
+          // Phase 2 (0.25 -> 1) : explosion en 10 éclats tournoyants
+          const ep = (p - 0.25) / 0.75;
+          const shards = [
+            { dx: -1.1, dy: -1.2, rot: -1.4, size: 16 },
+            { dx: 1.0, dy: -1.1, rot: 1.2, size: 15 },
+            { dx: -1.4, dy: -0.1, rot: -1.8, size: 14 },
+            { dx: 1.4, dy: 0.1, rot: 1.6, size: 15 },
+            { dx: -0.8, dy: 1.2, rot: -0.9, size: 13 },
+            { dx: 0.9, dy: 1.1, rot: 1.1, size: 14 },
+            { dx: 0.0, dy: -1.5, rot: 0.5, size: 12 },
+            { dx: 0.1, dy: 1.4, rot: -0.7, size: 12 },
+            { dx: -1.2, dy: 0.7, rot: -1.3, size: 11 },
+            { dx: 1.2, dy: -0.7, rot: 1.5, size: 11 },
+          ];
+          const spread = Math.pow(ep, 0.65) * 98;
+          ctx.save();
+          ctx.globalAlpha = 1 - ep;
+          shards.forEach((s) => {
+            ctx.save();
+            ctx.translate(cx + s.dx * spread, cy + s.dy * spread);
+            ctx.rotate(s.rot * ep * 3.2);
+            ctx.fillStyle = '#ef4444';
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 2;
+            ctx.shadowColor = '#f97316';
+            ctx.shadowBlur = 14;
+            ctx.beginPath();
+            ctx.moveTo(0, -s.size);
+            ctx.lineTo(s.size * 0.65, 0);
+            ctx.lineTo(0, s.size);
+            ctx.lineTo(-s.size * 0.65, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          });
+          ctx.restore();
+        }
       } else if (a.style === 'stun_stars') {
-        // Étoiles dorées qui tournent au-dessus du jeton ennemi
         const cx = a.toX;
         const cy = a.toY - ARENA.HERO_R * 0.45;
-        const starCount = 4;
-        const spin = p * Math.PI * 5;
+
+        // Flash d'impact radial en début d'animation
+        if (p < 0.25) {
+          const ip = p / 0.25;
+          ctx.save();
+          ctx.translate(cx, a.toY);
+          ctx.strokeStyle = '#fef08a';
+          ctx.globalAlpha = 1 - ip;
+          ctx.lineWidth = 5;
+          for (let r = 0; r < 8; r++) {
+            const ang = (Math.PI * 2 * r) / 8;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ang) * (20 + ip * 20), Math.sin(ang) * (20 + ip * 20));
+            ctx.lineTo(Math.cos(ang) * (58 + ip * 38), Math.sin(ang) * (58 + ip * 38));
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Anneau d'orbite incliné
         ctx.save();
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
         ctx.globalAlpha = p < 0.8 ? 1 : (1 - p) / 0.2;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 56, 18, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 5 étoiles dorées qui tournent avec effet de profondeur (plus grandes devant)
+        const starCount = 5;
+        const spin = p * Math.PI * 6;
+        ctx.save();
+        ctx.globalAlpha = p < 0.82 ? 1 : (1 - p) / 0.18;
         for (let k = 0; k < starCount; k++) {
           const ang = spin + (Math.PI * 2 * k) / starCount;
-          const sx = cx + Math.cos(ang) * 48;
-          const sy = cy + Math.sin(ang) * 16;
-          ctx.font = '24px sans-serif';
+          const sx = cx + Math.cos(ang) * 56;
+          const sy = cy + Math.sin(ang) * 18;
+          const depth = (Math.sin(ang) + 1) / 2; // 0 derrière -> 1 devant
+          const fontSize = Math.round(18 + depth * 12);
+          ctx.font = `${fontSize}px sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.shadowColor = '#facc15';
-          ctx.shadowBlur = 12;
+          ctx.shadowBlur = 16;
           ctx.fillText('⭐', sx, sy);
         }
         ctx.restore();
