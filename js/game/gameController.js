@@ -377,6 +377,16 @@ export class GameController {
   triggerFX(events) {
     for (const ev of events) {
       const def = ev.defenderId ? this.state.heroes[ev.defenderId] : null;
+      const attId = ev.attackerId || (ev.defenderId === 'p1' ? 'p2' : 'p1');
+      const att = this.state.heroes[attId];
+
+      if (att && def && (ev.type === 'gem_stolen' || ev.type === 'gem_destroyed' || ev.type === 'shield_broken' || ev.type === 'elimination')) {
+        const heroColor = RulesEngine.getHeroDef(att).color || '#facc15';
+        const isMelee = att.classId === 'assassin' || att.classId === 'ogre';
+        const style = ev.skillId === 'rayon_noir' ? 'beam' : isMelee ? 'slash' : 'projectile';
+        this.renderer.spawnAttackFX(att.x, att.y, def.x, def.y, style, heroColor);
+      }
+
       if (ev.type === 'gem_stolen' || ev.type === 'gem_destroyed') {
         if (def) { this.renderer.spawnLifeLossWave(def.x, def.y, '#ef4444'); this.renderer.spawnBurst(def.x, def.y, '#ef4444', 18, 220); }
         this.sound.playLifeLoss(false);
