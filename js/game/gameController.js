@@ -625,57 +625,6 @@ export class ArenaRenderer {
           });
           ctx.restore();
         }
-      } else if (a.style === 'stun_stars') {
-        const cx = a.toX;
-        const cy = a.toY - ARENA.HERO_R * 0.45;
-
-        // Flash d'impact radial en début d'animation
-        if (p < 0.25) {
-          const ip = p / 0.25;
-          ctx.save();
-          ctx.translate(cx, a.toY);
-          ctx.strokeStyle = '#fef08a';
-          ctx.globalAlpha = 1 - ip;
-          ctx.lineWidth = 5;
-          for (let r = 0; r < 8; r++) {
-            const ang = (Math.PI * 2 * r) / 8;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(ang) * (20 + ip * 20), Math.sin(ang) * (20 + ip * 20));
-            ctx.lineTo(Math.cos(ang) * (58 + ip * 38), Math.sin(ang) * (58 + ip * 38));
-            ctx.stroke();
-          }
-          ctx.restore();
-        }
-
-        // Anneau d'orbite incliné
-        ctx.save();
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
-        ctx.globalAlpha = p < 0.8 ? 1 : (1 - p) / 0.2;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, 56, 18, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-
-        // 5 étoiles dorées qui tournent avec effet de profondeur (plus grandes devant)
-        const starCount = 5;
-        const spin = p * Math.PI * 6;
-        ctx.save();
-        ctx.globalAlpha = p < 0.82 ? 1 : (1 - p) / 0.18;
-        for (let k = 0; k < starCount; k++) {
-          const ang = spin + (Math.PI * 2 * k) / starCount;
-          const sx = cx + Math.cos(ang) * 56;
-          const sy = cy + Math.sin(ang) * 18;
-          const depth = (Math.sin(ang) + 1) / 2; // 0 derrière -> 1 devant
-          const fontSize = Math.round(18 + depth * 12);
-          ctx.font = `${fontSize}px sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.shadowColor = '#facc15';
-          ctx.shadowBlur = 16;
-          ctx.fillText('⭐', sx, sy);
-        }
-        ctx.restore();
       } else if (a.style === 'slash') {
         const angle = Math.atan2(a.toY - a.fromY, a.toX - a.fromX);
         const alpha = 1 - p;
