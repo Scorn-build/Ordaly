@@ -43,7 +43,7 @@ export class ArenaRenderer {
     this.particles = [];
     this.waves = [];
     this.flyingGems = [];
-    this.attacks = [];
+    this.attacks = []; // Projectiles, rayons et slashs d'attaque
     this.shakeTime = 0;
     this.shakeIntensity = 0;
     this.time = 0;
@@ -105,16 +105,16 @@ export class ArenaRenderer {
       fromY,
       toX,
       toY,
-      style,
+      style, // 'projectile' | 'beam' | 'slash' | 'double_slash' | 'drain_skulls' | 'shatter_gem' | 'stun_stars'
       color,
       t: 0,
       dur:
         style === 'beam'
-          ? 0.65
+          ? 0.62
           : style === 'drain_skulls'
-            ? 0.90
+            ? 0.95
             : style === 'stun_stars'
-              ? 0.75
+              ? 1.15
               : style === 'shatter_gem'
                 ? 0.85
                 : style === 'double_slash'
@@ -124,8 +124,8 @@ export class ArenaRenderer {
                     : 0.28,
       hitBurstDone: false,
     });
-    this.shakeTime = style === 'beam' || style === 'shatter_gem' ? 0.35 : style === 'double_slash' || style === 'stun_stars' ? 0.26 : 0.14;
-    this.shakeIntensity = style === 'beam' ? 12 : style === 'shatter_gem' ? 11 : style === 'slash' || style === 'double_slash' || style === 'stun_stars' ? 9 : 6;
+    this.shakeTime = style === 'beam' || style === 'shatter_gem' ? 0.35 : style === 'double_slash' || style === 'stun_stars' ? 0.24 : 0.14;
+    this.shakeIntensity = style === 'beam' ? 12 : style === 'shatter_gem' ? 11 : style === 'slash' || style === 'double_slash' ? 9 : 6;
   }
 
   drawArenaBackground(ctx, state) {
@@ -152,6 +152,7 @@ export class ArenaRenderer {
       }
     }
 
+    // Dégradé sombre (vignettage) autour du terrain pour le fondre complètement dans le fond
     const vigRad = ctx.createRadialGradient(
       ARENA.W * 0.5, ARENA.H * 0.5, ARENA.W * 0.30,
       ARENA.W * 0.5, ARENA.H * 0.5, ARENA.H * 0.60
@@ -162,6 +163,7 @@ export class ArenaRenderer {
     ctx.fillStyle = vigRad;
     ctx.fillRect(0, 0, ARENA.W, ARENA.H);
 
+    // Fondu doux en haut et en bas pour lier avec le HUD flottant et les bords d'écran
     const topFade = ctx.createLinearGradient(0, 0, 0, 240);
     topFade.addColorStop(0, 'rgba(6, 8, 13, 0.98)');
     topFade.addColorStop(1, 'rgba(6, 8, 13, 0)');
@@ -174,6 +176,7 @@ export class ArenaRenderer {
     ctx.fillStyle = botFade;
     ctx.fillRect(0, ARENA.H - 240, ARENA.W, 240);
 
+    // Triangle de placement subtil
     ctx.strokeStyle = 'rgba(217, 179, 108, 0.14)';
     ctx.setLineDash([10, 10]);
     ctx.lineWidth = 2;
@@ -185,6 +188,7 @@ export class ArenaRenderer {
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // Autel
     ctx.fillStyle = '#1e1b14';
     ctx.beginPath();
     ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R, 0, Math.PI * 2);
@@ -238,6 +242,7 @@ export class ArenaRenderer {
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
 
+    // Portrait arrondi découpé dans le cercle du jeton (glyphe en secours)
     const img = this.heroImages[hero.classId];
     if (img && img.complete && img.naturalWidth > 0) {
       ctx.save();
@@ -269,9 +274,8 @@ export class ArenaRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-
-    // Cage obscure : utilise le sprite cage_obscure.png en rotation lente
     if (hero.trapped) {
+      // Cage obscure : sprite cage_obscure.png en rotation lente
       const cageImg = this.fxImages.cage_obscure;
       if (cageImg && cageImg.complete && cageImg.naturalWidth > 0) {
         ctx.save();
@@ -292,7 +296,7 @@ export class ArenaRenderer {
         ctx.restore();
       }
     }
-
+    // Marqueur visuel Drain de vie bien visible sur l'ennemi
     if (hero.drained || hero.drainStage > 0) {
       ctx.strokeStyle = '#e879f9';
       ctx.lineWidth = 4.5;
@@ -302,6 +306,7 @@ export class ArenaRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
 
+      // Petit badge "DRAIN" au-dessus du jeton
       ctx.fillStyle = '#581c87';
       ctx.strokeStyle = '#f0abfc';
       ctx.lineWidth = 2;
@@ -319,6 +324,7 @@ export class ArenaRenderer {
   }
 
   drawMovePreview(ctx, p1, dest, range, modeColor) {
+    // Cercle de portée maximale
     ctx.save();
     ctx.strokeStyle = modeColor;
     ctx.globalAlpha = 0.5;
@@ -395,6 +401,7 @@ export class ArenaRenderer {
     ctx.save();
     ctx.scale(this.scaleX || 1, this.scaleY || 1);
 
+    // Micro secousse d'écran à l'impact
     if (this.shakeTime > 0) {
       this.shakeTime = Math.max(0, this.shakeTime - dt);
       const amt = this.shakeIntensity * (this.shakeTime / 0.2);
@@ -403,16 +410,19 @@ export class ArenaRenderer {
 
     this.drawArenaBackground(ctx, state);
 
+    // Rôle du joueur local (p1 par défaut, ou p2 en ligne)
     const localRole = ui?.myRole || 'p1';
     const isLocalTurn = state.activePlayer === localRole;
     const myHero = state.heroes[localRole];
 
+    // Prévisualisation déplacement normal (fonctionne pour P1 et P2)
     if (isLocalTurn && state.phase === 'move') {
       const range = state.moveMode === 'run' ? ARENA.D2 : ARENA.D1;
       const modeColor = state.moveMode === 'run' ? '#38bdf8' : '#facc15';
       this.drawMovePreview(ctx, myHero, ui?.previewMovePos, range, modeColor);
     }
 
+    // Prévisualisation pour Pas du vide (Assassin)
     if (isLocalTurn && state.phase === 'action' && ui?.isSelectingDash) {
       this.drawMovePreview(ctx, myHero, ui.previewDashPos, ARENA.D2, '#34d399');
     }
@@ -449,7 +459,7 @@ export class ArenaRenderer {
       ctx.restore();
     }
 
-    // Rendu des attaques avec les 5 sprites personnalisés
+    // Rendu des attaques visibles entre les jetons
     for (let i = this.attacks.length - 1; i >= 0; i--) {
       const a = this.attacks[i];
       a.t += dt;
@@ -484,7 +494,6 @@ export class ArenaRenderer {
         }
       } else if (a.style === 'drain_skulls') {
         // DRAIN DE VIE : cible à GAUCHE (toX, toY) -> lanceur à DROITE (fromX, fromY)
-        // On oriente donc l'image de la cible (to) vers le lanceur (from) !
         const alpha = p < 0.75 ? 1 : (1 - p) / 0.25;
         const img = this.fxImages.drain_de_vie;
         const dx = a.fromX - a.toX;
@@ -509,7 +518,6 @@ export class ArenaRenderer {
           ctx.stroke();
         }
       } else if (a.style === 'double_slash') {
-        // DOUBLE DAGUES : sprite X vert émeraude sur la cible
         const img = this.fxImages.double_dagues;
         const scale = 0.65 + Math.pow(p, 0.45) * 0.55;
         const alpha = p < 0.55 ? 1 : (1 - p) / 0.45;
@@ -522,7 +530,6 @@ export class ArenaRenderer {
           ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
         }
       } else if (a.style === 'stun_stars') {
-        // COUP DE CRÂNE : sprite des 2 crânes qui se percutent au point d'impact
         const img = this.fxImages.coup_de_crane;
         const scale = 0.55 + Math.min(1, p * 2.2) * 0.65;
         const alpha = p < 0.6 ? 1 : (1 - p) / 0.4;
@@ -537,6 +544,8 @@ export class ArenaRenderer {
       } else if (a.style === 'shatter_gem') {
         const cx = a.toX;
         const cy = a.toY - 12;
+
+        // Onde de choc brûlante rouge/orange
         ctx.save();
         ctx.strokeStyle = '#fb923c';
         ctx.globalAlpha = (1 - p) * 0.85;
@@ -546,6 +555,7 @@ export class ArenaRenderer {
         ctx.stroke();
         ctx.restore();
 
+        // Phase 1 (0 -> 0.25) : grosse gemme rouge/dorée qui grossit et se fissure
         if (p < 0.25) {
           const gp = p / 0.25;
           const sc = 0.6 + gp * 0.65;
@@ -555,6 +565,8 @@ export class ArenaRenderer {
           ctx.fillStyle = '#ef4444';
           ctx.strokeStyle = '#fef08a';
           ctx.lineWidth = 3;
+          ctx.shadowColor = '#f97316';
+          ctx.shadowBlur = 24;
           ctx.beginPath();
           ctx.moveTo(0, -32);
           ctx.lineTo(22, 0);
@@ -563,8 +575,19 @@ export class ArenaRenderer {
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
+
+          // Fissure lumineuse au centre
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-4, -22);
+          ctx.lineTo(6, -4);
+          ctx.lineTo(-5, 10);
+          ctx.lineTo(3, 24);
+          ctx.stroke();
           ctx.restore();
         } else {
+          // Phase 2 (0.25 -> 1) : explosion en 10 éclats tournoyants
           const ep = (p - 0.25) / 0.75;
           const shards = [
             { dx: -1.1, dy: -1.2, rot: -1.4, size: 16 },
@@ -573,6 +596,10 @@ export class ArenaRenderer {
             { dx: 1.4, dy: 0.1, rot: 1.6, size: 15 },
             { dx: -0.8, dy: 1.2, rot: -0.9, size: 13 },
             { dx: 0.9, dy: 1.1, rot: 1.1, size: 14 },
+            { dx: 0.0, dy: -1.5, rot: 0.5, size: 12 },
+            { dx: 0.1, dy: 1.4, rot: -0.7, size: 12 },
+            { dx: -1.2, dy: 0.7, rot: -1.3, size: 11 },
+            { dx: 1.2, dy: -0.7, rot: 1.5, size: 11 },
           ];
           const spread = Math.pow(ep, 0.65) * 98;
           ctx.save();
@@ -584,6 +611,8 @@ export class ArenaRenderer {
             ctx.fillStyle = '#ef4444';
             ctx.strokeStyle = '#fef08a';
             ctx.lineWidth = 2;
+            ctx.shadowColor = '#f97316';
+            ctx.shadowBlur = 14;
             ctx.beginPath();
             ctx.moveTo(0, -s.size);
             ctx.lineTo(s.size * 0.65, 0);
@@ -596,20 +625,75 @@ export class ArenaRenderer {
           });
           ctx.restore();
         }
+      } else if (a.style === 'stun_stars') {
+        const cx = a.toX;
+        const cy = a.toY - ARENA.HERO_R * 0.45;
+
+        // Flash d'impact radial en début d'animation
+        if (p < 0.25) {
+          const ip = p / 0.25;
+          ctx.save();
+          ctx.translate(cx, a.toY);
+          ctx.strokeStyle = '#fef08a';
+          ctx.globalAlpha = 1 - ip;
+          ctx.lineWidth = 5;
+          for (let r = 0; r < 8; r++) {
+            const ang = (Math.PI * 2 * r) / 8;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ang) * (20 + ip * 20), Math.sin(ang) * (20 + ip * 20));
+            ctx.lineTo(Math.cos(ang) * (58 + ip * 38), Math.sin(ang) * (58 + ip * 38));
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Anneau d'orbite incliné
+        ctx.save();
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+        ctx.globalAlpha = p < 0.8 ? 1 : (1 - p) / 0.2;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 56, 18, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 5 étoiles dorées qui tournent avec effet de profondeur (plus grandes devant)
+        const starCount = 5;
+        const spin = p * Math.PI * 6;
+        ctx.save();
+        ctx.globalAlpha = p < 0.82 ? 1 : (1 - p) / 0.18;
+        for (let k = 0; k < starCount; k++) {
+          const ang = spin + (Math.PI * 2 * k) / starCount;
+          const sx = cx + Math.cos(ang) * 56;
+          const sy = cy + Math.sin(ang) * 18;
+          const depth = (Math.sin(ang) + 1) / 2; // 0 derrière -> 1 devant
+          const fontSize = Math.round(18 + depth * 12);
+          ctx.font = `${fontSize}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.shadowColor = '#facc15';
+          ctx.shadowBlur = 16;
+          ctx.fillText('⭐', sx, sy);
+        }
+        ctx.restore();
       } else if (a.style === 'slash') {
         const angle = Math.atan2(a.toY - a.fromY, a.toX - a.fromX);
+        const alpha = 1 - p;
         ctx.translate(a.toX, a.toY);
         ctx.rotate(angle);
         ctx.strokeStyle = a.color;
-        ctx.globalAlpha = 1 - p;
+        ctx.globalAlpha = alpha;
         ctx.lineWidth = 10 * (1 - p * 0.6);
         ctx.lineCap = 'round';
         ctx.shadowColor = a.color;
         ctx.shadowBlur = 16;
+        const startA = -1.1 + p * 0.6;
+        const endA = 1.1 - p * 0.2;
         ctx.beginPath();
-        ctx.arc(-20, 0, ARENA.HERO_R + 18, -1.1 + p * 0.6, 1.1 - p * 0.2);
+        ctx.arc(-20, 0, ARENA.HERO_R + 18, startA, endA);
         ctx.stroke();
       } else {
+        // Projectile lumineux avec traînée
         const curX = a.fromX + (a.toX - a.fromX) * p;
         const curY = a.fromY + (a.toY - a.fromY) * p;
         const tailP = Math.max(0, p - 0.25);
@@ -638,7 +722,7 @@ export class ArenaRenderer {
 
       if (p >= 1 && !a.hitBurstDone) {
         a.hitBurstDone = true;
-        this.spawnBurst(a.toX, a.toY, a.color, 16, 200);
+        this.spawnBurst(a.toX, a.toY, a.color, 12, 180);
       }
       if (a.t >= a.dur) {
         this.attacks.splice(i, 1);
@@ -648,6 +732,3 @@ export class ArenaRenderer {
     ctx.restore();
   }
 }
-```eof
-
-Pousse ce fichier **`js/game/renderer.js`** sur GitHub et vérifie bien que tes 5 PNG renommés sont dans **`assets/images/fx/`** (`rayon_noir.png`, `double_dagues.png`, `coup_de_crane.png`, `cage_obscure.png`, `drain_de_vie.png`).
