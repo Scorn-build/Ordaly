@@ -35,6 +35,9 @@ export class ArenaRenderer {
     this.particles = [];
     this.waves = [];
     this.flyingGems = [];
+    this.attacks = []; // Projectiles, rayons et slashs d'attaque
+    this.shakeTime = 0;
+    this.shakeIntensity = 0;
     this.time = 0;
   }
 
@@ -86,6 +89,22 @@ export class ArenaRenderer {
 
   spawnFlyingGem(fromX, fromY, toX, toY, color = '#facc15') {
     this.flyingGems.push({ fromX, fromY, toX, toY, t: 0, dur: 0.45, color });
+  }
+
+  spawnAttackFX(fromX, fromY, toX, toY, style = 'projectile', color = '#facc15') {
+    this.attacks.push({
+      fromX,
+      fromY,
+      toX,
+      toY,
+      style, // 'projectile' | 'beam' | 'slash'
+      color,
+      t: 0,
+      dur: style === 'beam' ? 0.32 : style === 'slash' ? 0.28 : 0.26,
+      hitBurstDone: false,
+    });
+    this.shakeTime = style === 'beam' ? 0.2 : 0.14;
+    this.shakeIntensity = style === 'slash' ? 8 : 5;
   }
 
   drawArenaBackground(ctx, state) {
@@ -343,6 +362,14 @@ export class ArenaRenderer {
     const ctx = this.ctx;
     ctx.save();
     ctx.scale(this.scaleX || 1, this.scaleY || 1);
+
+    // Micro secousse d'écran à l'impact
+    if (this.shakeTime > 0) {
+      this.shakeTime = Math.max(0, this.shakeTime - dt);
+      const amt = this.shakeIntensity * (this.shakeTime / 0.2);
+      ctx.translate((Math.random() - 0.5) * amt * 2, (Math.random() - 0.5) * amt * 2);
+    }
+
     this.drawArenaBackground(ctx, state);
 
     // Rôle du joueur local (p1 par défaut, ou p2 en ligne)
@@ -392,6 +419,86 @@ export class ArenaRenderer {
       ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    }
+
+    // Rendu des attaques visibles entre les jetons
+    for (let i = this.attacks.length - 1; i >= 0; i--) {
+      const a = this.attacks[i];
+      a.t += dt;
+      const p = Math.min(1, a.t / a.dur);
+
+      ctx.save();
+      if (a.style === 'beam') {
+        const alpha = 1 - p;
+        ctx.strokeStyle = a.color;
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.lineWidth = 18 * (1 - p * 0.5);
+        ctx.lineCap = 'round';
+        ctx.shadowColor = a.color;
+        ctx.shadowBlur = 22;
+        ctx.beginPath();
+        ctx.moveTo(a.fromX, a.fromY);
+        ctx.lineTo(a.toX, a.toY);
+        ctx.stroke();
+
+        // Cœur blanc lumineux
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 6 * (1 - p * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(a.fromX, a.fromY);
+        ctx.lineTo(a.toX, a.toY);
+        ctx.stroke();
+      } else if (a.style === 'slash') {
+        const angle = Math.atan2(a.toY - a.fromY, a.toX - a.fromX);
+        const alpha = 1 - p;
+        ctx.translate(a.toX, a.toY);
+        ctx.rotate(angle);
+        ctx.strokeStyle = a.color;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = 10 * (1 - p * 0.6);
+        ctx.lineCap = 'round';
+        ctx.shadowColor = a.color;
+        ctx.shadowBlur = 16;
+        const startA = -1.1 + p * 0.6;
+        const endA = 1.1 - p * 0.2;
+        ctx.beginPath();
+        ctx.arc(-20, 0, ARENA.HERO_R + 18, startA, endA);
+        ctx.stroke();
+      } else {
+        // Projectile lumineux avec traînée
+        const curX = a.fromX + (a.toX - a.fromX) * p;
+        const curY = a.fromY + (a.toY - a.fromY) * p;
+        const tailP = Math.max(0, p - 0.25);
+        const tailX = a.fromX + (a.toX - a.fromX) * tailP;
+        const tailY = a.fromY + (a.toY - a.fromY) * tailP;
+
+        const grad = ctx.createLinearGradient(tailX, tailY, curX, curY);
+        grad.addColorStop(0, 'rgba(255,255,255,0)');
+        grad.addColorStop(1, a.color);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 12;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tailX, tailY);
+        ctx.lineTo(curX, curY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = a.color;
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(curX, curY, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (p >= 1 && !a.hitBurstDone) {
+        a.hitBurstDone = true;
+        this.spawnBurst(a.toX, a.toY, a.color, 12, 180);
+      }
+      if (a.t >= a.dur) {
+        this.attacks.splice(i, 1);
+      }
     }
 
     ctx.restore();
