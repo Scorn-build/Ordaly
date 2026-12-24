@@ -381,7 +381,7 @@ export class GameController {
       const att = this.state.heroes[attId];
 
       if (att && def && (ev.type === 'gem_stolen' || ev.type === 'gem_destroyed' || ev.type === 'shield_broken' || ev.type === 'elimination')) {
-        const heroColor = RulesEngine.getHeroDef(att).color || '#facc15';
+        const heroColor = ev.skillId === 'rayon_noir' ? '#a855f7' : (RulesEngine.getHeroDef(att).color || '#facc15');
         const isMelee = att.classId === 'assassin' || att.classId === 'ogre';
         const style = ev.skillId === 'rayon_noir' ? 'beam' : isMelee ? 'slash' : 'projectile';
         this.renderer.spawnAttackFX(att.x, att.y, def.x, def.y, style, heroColor);
