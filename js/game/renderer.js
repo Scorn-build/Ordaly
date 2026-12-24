@@ -97,14 +97,27 @@ export class ArenaRenderer {
       fromY,
       toX,
       toY,
-      style, // 'projectile' | 'beam' | 'slash'
+      style, // 'projectile' | 'beam' | 'slash' | 'double_slash' | 'drain_skulls' | 'shatter_gem' | 'stun_stars'
       color,
       t: 0,
-      dur: style === 'beam' ? 0.32 : style === 'slash' ? 0.28 : 0.26,
+      dur:
+        style === 'beam'
+          ? 0.42
+          : style === 'drain_skulls'
+            ? 0.72
+            : style === 'stun_stars'
+              ? 0.85
+              : style === 'shatter_gem'
+                ? 0.65
+                : style === 'double_slash'
+                  ? 0.40
+                  : style === 'slash'
+                    ? 0.28
+                    : 0.26,
       hitBurstDone: false,
     });
-    this.shakeTime = style === 'beam' ? 0.2 : 0.14;
-    this.shakeIntensity = style === 'slash' ? 8 : 5;
+    this.shakeTime = style === 'beam' || style === 'shatter_gem' ? 0.26 : 0.14;
+    this.shakeIntensity = style === 'beam' ? 9 : style === 'slash' || style === 'double_slash' || style === 'shatter_gem' ? 8 : 5;
   }
 
   drawArenaBackground(ctx, state) {
@@ -472,36 +485,148 @@ export class ArenaRenderer {
       ctx.save();
       if (a.style === 'beam') {
         const alpha = 1 - p;
-        // Aura externe violette
-        ctx.strokeStyle = '#9333ea';
-        ctx.globalAlpha = alpha * 0.75;
-        ctx.lineWidth = 30 * (1 - p * 0.35);
+        // Halo externe géant violet électrique
+        ctx.strokeStyle = '#7e22ce';
+        ctx.globalAlpha = alpha * 0.65;
+        ctx.lineWidth = 58 * (1 - p * 0.3);
         ctx.lineCap = 'round';
         ctx.shadowColor = '#a855f7';
-        ctx.shadowBlur = 28;
+        ctx.shadowBlur = 40;
         ctx.beginPath();
         ctx.moveTo(a.fromX, a.fromY);
         ctx.lineTo(a.toX, a.toY);
         ctx.stroke();
 
-        // Couche intermédiaire améthyste/magenta
+        // Couche intermédiaire améthyste/magenta vibrante
         ctx.strokeStyle = '#c084fc';
-        ctx.globalAlpha = alpha * 0.9;
-        ctx.lineWidth = 16 * (1 - p * 0.4);
+        ctx.globalAlpha = alpha * 0.92;
+        ctx.lineWidth = 34 * (1 - p * 0.35);
         ctx.beginPath();
         ctx.moveTo(a.fromX, a.fromY);
         ctx.lineTo(a.toX, a.toY);
         ctx.stroke();
 
-        // Cœur noir profond du Rayon Noir
-        ctx.strokeStyle = '#09040f';
+        // Cœur noir profond massif du Rayon Noir
+        ctx.strokeStyle = '#07020c';
         ctx.globalAlpha = alpha;
-        ctx.lineWidth = 8 * (1 - p * 0.45);
+        ctx.lineWidth = 20 * (1 - p * 0.4);
         ctx.shadowBlur = 0;
         ctx.beginPath();
         ctx.moveTo(a.fromX, a.fromY);
         ctx.lineTo(a.toX, a.toY);
         ctx.stroke();
+
+        // Ligne fine blanche/rose pulsante au centre
+        ctx.strokeStyle = '#f5d0fe';
+        ctx.globalAlpha = alpha * 0.7;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(a.fromX, a.fromY);
+        ctx.lineTo(a.toX, a.toY);
+        ctx.stroke();
+      } else if (a.style === 'double_slash') {
+        // Deux gros slashs croisés bien marqués (X)
+        const baseAngle = Math.atan2(a.toY - a.fromY, a.toX - a.fromX);
+        const drawSlashArc = (angleOffset, progress, col) => {
+          if (progress <= 0 || progress >= 1) return;
+          ctx.save();
+          ctx.translate(a.toX, a.toY);
+          ctx.rotate(baseAngle + angleOffset);
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = 1 - progress;
+          ctx.lineWidth = 14 * (1 - progress * 0.55);
+          ctx.lineCap = 'round';
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 22;
+          ctx.beginPath();
+          ctx.arc(-14, 0, ARENA.HERO_R + 24, -1.25 + progress * 0.5, 1.25 - progress * 0.25);
+          ctx.stroke();
+          ctx.restore();
+        };
+        const p1 = Math.min(1, p * 1.45);
+        const p2 = Math.max(0, Math.min(1, (p - 0.25) * 1.45));
+        drawSlashArc(-0.55, p1, '#34d399');
+        drawSlashArc(0.55, p2, '#a7f3d0');
+      } else if (a.style === 'drain_skulls') {
+        // 5 crânes violets aspirés de la cible vers l'Occultiste
+        const skullCount = 5;
+        for (let k = 0; k < skullCount; k++) {
+          const delay = k * 0.12;
+          const sp = Math.max(0, Math.min(1, (p - delay) / (1 - delay * 0.5)));
+          if (sp <= 0 || sp >= 1) continue;
+          const ease = sp * sp;
+          const perpX = -(a.toY - a.fromY);
+          const perpY = a.toX - a.fromX;
+          const perpLen = Math.max(1, Math.hypot(perpX, perpY));
+          const wave = Math.sin(sp * Math.PI * 2 + k * 1.4) * 28;
+          const sx = a.toX + (a.fromX - a.toX) * ease + (perpX / perpLen) * wave;
+          const sy = a.toY + (a.fromY - a.toY) * ease + (perpY / perpLen) * wave;
+
+          ctx.save();
+          ctx.globalAlpha = sp < 0.15 ? sp / 0.15 : 1 - (sp - 0.75) / 0.25;
+          ctx.shadowColor = '#e879f9';
+          ctx.shadowBlur = 16;
+          ctx.font = `${Math.round(28 - sp * 8)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('💀', sx, sy);
+          ctx.restore();
+        }
+      } else if (a.style === 'shatter_gem') {
+        // Gemme rouge/dorée qui éclate en 6 fragments
+        const cx = a.toX;
+        const cy = a.toY - 12;
+        const shards = [
+          { dx: -1, dy: -1.1, rot: -0.9 },
+          { dx: 1.0, dy: -1.0, rot: 0.8 },
+          { dx: -1.3, dy: 0.2, rot: -1.4 },
+          { dx: 1.3, dy: 0.3, rot: 1.2 },
+          { dx: -0.6, dy: 1.2, rot: -0.6 },
+          { dx: 0.7, dy: 1.1, rot: 0.7 },
+        ];
+        const spread = Math.pow(p, 0.7) * 78;
+        ctx.save();
+        ctx.globalAlpha = 1 - p;
+        shards.forEach((s) => {
+          ctx.save();
+          ctx.translate(cx + s.dx * spread, cy + s.dy * spread);
+          ctx.rotate(s.rot * p * 2.5);
+          ctx.fillStyle = '#ef4444';
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2.5;
+          ctx.shadowColor = '#f97316';
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.moveTo(0, -14);
+          ctx.lineTo(10, 0);
+          ctx.lineTo(0, 14);
+          ctx.lineTo(-10, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+        ctx.restore();
+      } else if (a.style === 'stun_stars') {
+        // Étoiles dorées qui tournent au-dessus du jeton ennemi
+        const cx = a.toX;
+        const cy = a.toY - ARENA.HERO_R * 0.45;
+        const starCount = 4;
+        const spin = p * Math.PI * 5;
+        ctx.save();
+        ctx.globalAlpha = p < 0.8 ? 1 : (1 - p) / 0.2;
+        for (let k = 0; k < starCount; k++) {
+          const ang = spin + (Math.PI * 2 * k) / starCount;
+          const sx = cx + Math.cos(ang) * 48;
+          const sy = cy + Math.sin(ang) * 16;
+          ctx.font = '24px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.shadowColor = '#facc15';
+          ctx.shadowBlur = 12;
+          ctx.fillText('⭐', sx, sy);
+        }
+        ctx.restore();
       } else if (a.style === 'slash') {
         const angle = Math.atan2(a.toY - a.fromY, a.toX - a.fromX);
         const alpha = 1 - p;
