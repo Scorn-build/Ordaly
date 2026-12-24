@@ -360,11 +360,17 @@ export class GameController {
 
   confirmPlayerAction() {
     if (!this.isMyTurn() || this.state.phase !== 'action' || this.ui.selectedAction === null) return;
+    const me = this.state.heroes[this.myRole];
+    const def = RulesEngine.getHeroDef(me);
+    const chosenSkillId = this.ui.selectedAction === 'base'
+      ? 'base'
+      : (def.skills[this.ui.selectedAction]?.id || null);
+
     const events =
       this.ui.selectedAction === 'base'
         ? RulesEngine.applyBaseAttack(this.state, this.myRole)
         : RulesEngine.applySkill(this.state, this.myRole, this.ui.selectedAction, this.ui.previewDashPos);
-    this.triggerFX(events);
+    this.triggerFX(events, chosenSkillId, this.myRole);
     this.ui.selectedAction = null;
     this.ui.isSelectingDash = false;
     this.ui.previewDashPos = null;
@@ -374,22 +380,38 @@ export class GameController {
     if (this.state.phase === 'ended') this.showEndScreen();
   }
 
-  triggerFX(events) {
-    for (const ev of events) {
-      const def = ev.defenderId ? this.state.heroes[ev.defenderId] : null;
-      const attId = ev.attackerId || (ev.defenderId === 'p1' ? 'p2' : 'p1');
-      const att = this.state.heroes[attId];
+  triggerFX(events, forcedSkillId = null, forcedAttackerId = null) {
+    let attackFxPlayed = false;
+    const attIdFallback = forcedAttackerId || this.state.activePlayer;
+    const defIdFallback = attIdFallback === 'p1' ? 'p2' : 'p1';
 
-      if (att && def && (ev.type === 'gem_stolen' || ev.type === 'gem_destroyed' || ev.type === 'shield_broken' || ev.type === 'elimination')) {
-        const heroColor = ev.skillId === 'rayon_noir' ? '#a855f7' : (RulesEngine.getHeroDef(att).color || '#facc15');
+    for (const ev of events) {
+      const def = ev.defenderId ? this.state.heroes[ev.defenderId] : this.state.heroes[defIdFallback];
+      const attId = ev.attackerId || attIdFallback;
+      const att = this.state.heroes[attId];
+      const skillId = ev.skillId || forcedSkillId;
+
+      if (att && def && !attackFxPlayed && (
+        skillId === 'rayon_noir' ||
+        skillId === 'drain_de_vie' ||
+        skillId === 'double_dagues' ||
+        skillId === 'fureur' ||
+        skillId === 'coup_de_tete' ||
+        ev.type === 'gem_stolen' ||
+        ev.type === 'gem_destroyed' ||
+        ev.type === 'shield_broken' ||
+        ev.type === 'elimination'
+      )) {
+        attackFxPlayed = true;
+        const heroColor = skillId === 'rayon_noir' ? '#a855f7' : (RulesEngine.getHeroDef(att).color || '#facc15');
         const isMelee = att.classId === 'assassin' || att.classId === 'ogre';
 
         let style = isMelee ? 'slash' : 'projectile';
-        if (ev.skillId === 'rayon_noir') style = 'beam';
-        else if (ev.skillId === 'double_dagues') style = 'double_slash';
-        else if (ev.skillId === 'drain_de_vie') style = 'drain_skulls';
-        else if (ev.skillId === 'fureur') style = 'shatter_gem';
-        else if (ev.skillId === 'coup_de_tete') style = 'stun_stars';
+        if (skillId === 'rayon_noir') style = 'beam';
+        else if (skillId === 'double_dagues') style = 'double_slash';
+        else if (skillId === 'drain_de_vie') style = 'drain_skulls';
+        else if (skillId === 'fureur') style = 'shatter_gem';
+        else if (skillId === 'coup_de_tete') style = 'stun_stars';
 
         this.renderer.spawnAttackFX(att.x, att.y, def.x, def.y, style, heroColor);
       }
@@ -401,6 +423,23 @@ export class GameController {
         this.sound.playShieldBreak();
       } else if (ev.type === 'elimination') {
         this.sound.playLifeLoss(true);
+      }
+    }
+
+    // Sécurité : si aucun événement n'a déclenché le FX d'une compétence offensive, on le lance quand même
+    if (!attackFxPlayed && forcedSkillId && ['rayon_noir', 'drain_de_vie', 'double_dagues', 'fureur', 'coup_de_tete'].includes(forcedSkillId)) {
+      const att = this.state.heroes[attIdFallback];
+      const def = this.state.heroes[defIdFallback];
+      if (att && def) {
+        const styleMap = {
+          rayon_noir: 'beam',
+          double_dagues: 'double_slash',
+          drain_de_vie: 'drain_skulls',
+          fureur: 'shatter_gem',
+          coup_de_tete: 'stun_stars',
+        };
+        const color = forcedSkillId === 'rayon_noir' ? '#a855f7' : (RulesEngine.getHeroDef(att).color || '#facc15');
+        this.renderer.spawnAttackFX(att.x, att.y, def.x, def.y, styleMap[forcedSkillId], color);
       }
     }
   }
