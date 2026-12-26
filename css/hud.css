@@ -1,111 +1,67 @@
-/* Styles du HUD, gemmes taillées réalistes et ronds de compétences */
-
-.hud-btn {
-transition: transform 0.1s ease, opacity 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
-}
-.hud-btn:active:not(:disabled) {
-transform: scale(0.96);
-}
-.hud-btn:disabled {
-opacity: 0.35;
-cursor: not-allowed;
-filter: grayscale(0.7);
-}
-
-/* Gemmes taillées façon cristal / losange avec reflets et facettes */
-.gem-diamond {
+/* ... existing code ... /
+/ Anciens losanges remplacés par les vrais sprites PNG animés */
+.gem-sprite {
 position: relative;
-width: 14px;
-height: 14px;
-transform: rotate(45deg);
-border-radius: 2.5px;
-transition: all 0.25s ease;
-overflow: hidden;
+width: 24px;
+height: 24px;
+background-size: contain;
+background-repeat: no-repeat;
+background-position: center;
+transition: transform 0.25s ease, filter 0.25s ease, opacity 0.25s ease;
+filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.55));
+animation: gemFloat 2.8s ease-in-out infinite;
 }
 
-.gem-diamond::before {
-content: '';
-position: absolute;
-inset: 1.5px;
-background: linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.12) 45%, transparent 46%);
-border-radius: 1.5px;
-pointer-events: none;
+.gem-sprite.gem-p1 {
+background-image: url('../assets/images/gems/gem.png');
 }
 
-.gem-diamond::after {
-content: '';
-position: absolute;
-top: 2px;
-left: 2px;
-width: 4px;
-height: 4px;
-background: rgba(255, 255, 255, 0.92);
-border-radius: 1px;
-filter: blur(0.4px);
-pointer-events: none;
+.gem-sprite.gem-p2 {
+background-image: url('../assets/images/gems/gem.png');
+filter: hue-rotate(-38deg) saturate(1.45) brightness(0.95) drop-shadow(0 0 6px rgba(239, 68, 68, 0.65));
 }
 
-.gem-p1 {
-background: linear-gradient(135deg, #fef9c3 0%, #facc15 38%, #eab308 68%, #854d0e 100%);
-border: 1.5px solid #fef08a;
-box-shadow: 0 0 8px rgba(250, 204, 21, 0.7), inset 0 0 4px rgba(255, 255, 255, 0.55);
+.gem-sprite.gem-shielded {
+background-image: url('../assets/images/gems/gem_shield.png');
+transform: scale(1.12);
+filter: drop-shadow(0 0 10px rgba(254, 240, 138, 0.95));
+animation: gemShieldPulse 1.8s ease-in-out infinite;
 }
 
-.gem-p2 {
-background: linear-gradient(135deg, #fee2e2 0%, #f87171 38%, #dc2626 68%, #7f1d1d 100%);
-border: 1.5px solid #fecaca;
-box-shadow: 0 0 8px rgba(239, 68, 68, 0.7), inset 0 0 4px rgba(255, 255, 255, 0.45);
+.gem-sprite.gem-p2.gem-shielded {
+filter: hue-rotate(-38deg) saturate(1.35) drop-shadow(0 0 10px rgba(252, 165, 165, 0.95));
 }
 
-.gem-shielded {
-outline: 2.5px solid #22d3ee;
-outline-offset: 2px;
-box-shadow: 0 0 12px rgba(34, 211, 238, 0.95), inset 0 0 6px rgba(165, 243, 252, 0.8);
+.gem-sprite.gem-broken {
+background-image: url('../assets/images/gems/gem_broken.png');
+opacity: 0.72;
+filter: saturate(0.75) drop-shadow(0 0 4px rgba(0, 0, 0, 0.6));
+animation: gemShatter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.gem-drained {
-outline: 2.5px dashed #e879f9;
-outline-offset: 2px;
-filter: saturate(0.75) brightness(0.95);
-animation: drainPulse 0.75s infinite alternate;
+.gem-sprite.gem-drained {
+animation: gemDrainPulse 0.7s infinite alternate !important;
+filter: hue-rotate(235deg) saturate(1.6) drop-shadow(0 0 10px rgba(232, 121, 249, 0.95)) !important;
 }
 
-@keyframes drainPulse {
-from {
-box-shadow: 0 0 5px rgba(232, 121, 249, 0.55);
-opacity: 0.78;
-}
-to {
-box-shadow: 0 0 14px rgba(232, 121, 249, 1);
-opacity: 1;
-}
+@keyframes gemFloat {
+0%, 100% { transform: translateY(0px); }
+50% { transform: translateY(-2px); }
 }
 
-.gem-empty {
-background: rgba(148, 163, 184, 0.12);
-border: 1px dashed rgba(148, 163, 184, 0.38);
-box-shadow: none;
-}
-.gem-empty::before,
-.gem-empty::after {
-display: none;
+@keyframes gemShieldPulse {
+0%, 100% { transform: scale(1.08); }
+50% { transform: scale(1.18); }
 }
 
-/* Petits ronds de compétences restantes */
-.skill-pip {
-width: 8px;
-height: 8px;
-border-radius: 9999px;
+@keyframes gemShatter {
+0% { transform: scale(1.45) rotate(-8deg); opacity: 1; }
+60% { transform: scale(0.92) rotate(4deg); opacity: 0.85; }
+100% { transform: scale(0.95) rotate(0deg); opacity: 0.7; }
 }
-.skill-pip-ready-p1 {
-background: #facc15;
-box-shadow: 0 0 6px rgba(250, 204, 21, 0.75);
+
+@keyframes gemDrainPulse {
+from { transform: scale(0.95); opacity: 0.72; }
+to { transform: scale(1.1); opacity: 1; }
 }
-.skill-pip-ready-p2 {
-background: #ef4444;
-box-shadow: 0 0 6px rgba(239, 68, 68, 0.75);
-}
-.skill-pip-used {
-background: rgba(100, 116, 139, 0.22);
-border: 1px solid rgba(148, 163, 184, 0.4);
-}
+/* ... existing code ... */
