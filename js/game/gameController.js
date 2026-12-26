@@ -544,8 +544,11 @@ export class GameController {
         : 'hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700 text-slate-300';
     }
 
-    const renderGems = (el, h, cls) => {
-      const totalSlots = Math.max(3, h.gems);
+    const renderGems = (el, h, cls, key) => {
+      if (!this.maxGemsSeen) this.maxGemsSeen = { p1: 2, p2: 2 };
+      this.maxGemsSeen[key] = Math.max(this.maxGemsSeen[key] || 2, h.gems);
+      const totalSlots = this.maxGemsSeen[key];
+
       el.innerHTML = Array.from({ length: totalSlots }, (_, i) => {
         if (i >= h.gems) {
           return `<div class="gem-sprite gem-broken" style="animation-delay:${i * 0.08}s"></div>`;
@@ -555,8 +558,8 @@ export class GameController {
         return `<div class="gem-sprite ${cls} ${shieldCls} ${drainCls}" style="animation-delay:${i * 0.18}s"></div>`;
       }).join('');
     };
-    renderGems(this.root.querySelector('#p1-gems'), p1, 'gem-p1');
-    renderGems(this.root.querySelector('#p2-gems'), p2, 'gem-p2');
+    renderGems(this.root.querySelector('#p1-gems'), p1, 'gem-p1', 'p1');
+    renderGems(this.root.querySelector('#p2-gems'), p2, 'gem-p2', 'p2');
 
     const moveHud = this.root.querySelector('#hud-move-controls');
     const actionHud = this.root.querySelector('#hud-action-controls');
