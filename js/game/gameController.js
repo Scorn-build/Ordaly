@@ -419,7 +419,6 @@ export class GameController {
       }
     }
 
-    // Sécurité : si aucun événement n'a déclenché le FX d'une compétence offensive, on le lance quand même
     if (!attackFxPlayed && forcedSkillId && ['rayon_noir', 'drain_de_vie', 'double_dagues', 'fureur', 'coup_de_tete'].includes(forcedSkillId)) {
       const att = this.state.heroes[attIdFallback];
       const def = this.state.heroes[defIdFallback];
@@ -546,11 +545,15 @@ export class GameController {
     }
 
     const renderGems = (el, h, cls) => {
-      el.innerHTML = Array.from({ length: Math.max(h.gems, 0) }, (_, i) => {
+      const totalSlots = Math.max(3, h.gems);
+      el.innerHTML = Array.from({ length: totalSlots }, (_, i) => {
+        if (i >= h.gems) {
+          return `<div class="gem-sprite gem-broken" style="animation-delay:${i * 0.08}s"></div>`;
+        }
         const shieldCls = i < h.shields ? 'gem-shielded' : '';
         const drainCls = (h.drained || h.drainStage > 0) && i === h.gems - 1 ? 'gem-drained' : '';
-        return `<div class="gem-diamond ${cls} ${shieldCls} ${drainCls}"></div>`;
-      }).join('') || `<div class="gem-diamond gem-empty"></div>`;
+        return `<div class="gem-sprite ${cls} ${shieldCls} ${drainCls}" style="animation-delay:${i * 0.18}s"></div>`;
+      }).join('');
     };
     renderGems(this.root.querySelector('#p1-gems'), p1, 'gem-p1');
     renderGems(this.root.querySelector('#p2-gems'), p2, 'gem-p2');
