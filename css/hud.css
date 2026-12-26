@@ -1,5 +1,5 @@
-/* ... existing code ... /
-/ Anciens losanges remplacés par les vrais sprites PNG animés */
+/* Styles du HUD, des boutons et des gemmes animées en PNG */
+
 .gem-sprite {
 position: relative;
 width: 24px;
@@ -24,7 +24,7 @@ filter: hue-rotate(-38deg) saturate(1.45) brightness(0.95) drop-shadow(0 0 6px r
 .gem-sprite.gem-shielded {
 background-image: url('../assets/images/gems/gem_shield.png');
 transform: scale(1.12);
-filter: drop-shadow(0 0 10px rgba(254, 240, 138, 0.95));
+filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.95));
 animation: gemShieldPulse 1.8s ease-in-out infinite;
 }
 
@@ -64,4 +64,25 @@ filter: hue-rotate(235deg) saturate(1.6) drop-shadow(0 0 10px rgba(232, 121, 249
 from { transform: scale(0.95); opacity: 0.72; }
 to { transform: scale(1.1); opacity: 1; }
 }
-/* ... existing code ... */
+
+.skill-pip {
+width: 8px;
+height: 8px;
+border-radius: 9999px;
+transition: all 0.2s ease;
+}
+
+.skill-pip-ready-p1 {
+background-color: #facc15;
+box-shadow: 0 0 6px rgba(250, 204, 21, 0.8);
+}
+
+.skill-pip-ready-p2 {
+background-color: #ef4444;
+box-shadow: 0 0 6px rgba(239, 68, 68, 0.8);
+}
+
+.skill-pip-used {
+background-color: rgba(148, 163, 184, 0.25);
+border: 1px solid rgba(148, 163, 184, 0.4);
+}
