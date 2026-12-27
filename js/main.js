@@ -2,6 +2,7 @@
 import { PlayerStore } from './state/playerStore.js';
 import { HERO_LIST } from './data/heroes.js';
 import { renderCageScreen } from './screens/cageScreen.js';
+import { renderIntroScreen } from './screens/introScreen.js';
 import { renderStarterHeroScreen } from './screens/starterHeroScreen.js';
 import { renderHomeScreen } from './screens/homeScreen.js';
 import { renderCollectionScreen } from './screens/collectionScreen.js';
@@ -15,8 +16,8 @@ import { AudioManager } from './game/audioManager.js';
 const appRoot = document.getElementById('app-shell');
 const store = PlayerStore.load();
 
-// Au tout premier lancement (ou sans héros débloqué), on affiche le choix du héros de départ
-let currentScreen = (store.starterCageOpened && store.unlockedHeroes.length > 0) ? 'home' : 'starter';
+// Au tout premier lancement (ou sans héros débloqué), on affiche d'abord l'écran d'intro simple
+let currentScreen = (store.starterCageOpened && store.unlockedHeroes.length > 0) ? 'home' : 'intro';
 let activeGame = null;
 
 function setScreen(screenName) {
@@ -281,11 +282,13 @@ function render() {
     }, { capture: true });
   }
 
-  appRoot.querySelectorAll('.nav-btn').forEach(btn => {
-    btn.addEventListener('click', () => setScreen(btn.dataset.nav));
-  });
-
-  if (currentScreen === 'starter') {
+  if (currentScreen === 'intro') {
+    AudioManager.startTheme();
+    renderIntroScreen(content, () => {
+      AudioManager.playButton();
+      setScreen('starter');
+    });
+  } else if (currentScreen === 'starter') {
     renderStarterHeroScreen(content, (heroId) => {
       PlayerStore.unlockHero(heroId);
       PlayerStore.selectHero(heroId);
