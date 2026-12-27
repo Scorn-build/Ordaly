@@ -12,6 +12,8 @@ const SOUND_PATHS = {
   fureur_ogre: 'assets/audio/fureur_ogre.mp3',
   drain_dv: 'assets/audio/drain_dv.mp3',
   renfo: 'assets/audio/renfo.mp3',
+  focus: 'assets/audio/focus.mp3',
+  bouton: 'assets/audio/bouton.mp3',
   win: 'assets/audio/win.mp3',
   defeat: 'assets/audio/defeat.mp3',
 };
@@ -23,6 +25,7 @@ class AudioManagerClass {
     this.sounds = {};
     this.muted = false;
     this.themeStarted = false;
+    this.buttonTimestamps = [];
     try {
       this.muted = localStorage.getItem(MUTE_KEY) === '1';
     } catch (_) {}
@@ -118,11 +121,21 @@ class AudioManagerClass {
       fureur: 'fureur_ogre',
       drain_de_vie: 'drain_dv',
       renforcement: 'renfo',
-      concentration: 'renfo',
+      concentration: 'focus',
       pas_du_vide: 'course',
       transfert: 'magie_base',
     };
     this.play(map[skillId] || 'melee_base');
+  }
+
+  // Son des boutons du menu limité à 3 lectures max toutes les 5 secondes
+  playButton() {
+    if (this.muted) return;
+    const now = Date.now();
+    this.buttonTimestamps = this.buttonTimestamps.filter(t => now - t < 5000);
+    if (this.buttonTimestamps.length >= 3) return;
+    this.buttonTimestamps.push(now);
+    this.play('bouton');
   }
 }
 
