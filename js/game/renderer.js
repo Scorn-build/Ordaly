@@ -44,6 +44,8 @@ export class ArenaRenderer {
     this.waves = [];
     this.flyingGems = [];
     this.attacks = [];
+    this.shatterShards = [];
+    this.hiddenHeroId = null;
     this.shakeTime = 0;
     this.shakeIntensity = 0;
     this.time = 0;
@@ -99,33 +101,29 @@ export class ArenaRenderer {
     this.flyingGems.push({ fromX, fromY, toX, toY, t: 0, dur: 0.45, color });
   }
 
-  spawnAttackFX(fromX, fromY, toX, toY, style = 'projectile', color = '#facc15') {
-    this.attacks.push({
-      fromX,
-      fromY,
-      toX,
-      toY,
-      style,
-      color,
-      t: 0,
-      dur:
-        style === 'beam'
-          ? 0.65
-          : style === 'drain_skulls'
-            ? 0.90
-            : style === 'stun_stars'
-              ? 0.75
-              : style === 'shatter_gem'
-                ? 0.85
-                : style === 'double_slash'
-                  ? 0.52
-                  : style === 'slash'
-                    ? 0.30
-                    : 0.28,
-      hitBurstDone: false,
-    });
-    this.shakeTime = style === 'beam' || style === 'shatter_gem' ? 0.35 : style === 'double_slash' || style === 'stun_stars' ? 0.24 : 0.14;
-    this.shakeIntensity = style === 'beam' ? 12 : style === 'shatter_gem' ? 11 : style === 'slash' || style === 'double_slash' ? 9 : 6;
+  // Brise le jeton du héros éliminé en éclats
+  spawnTokenShatter(x, y, color = '#ef4444', heroId = null) {
+    if (heroId) this.hiddenHeroId = heroId;
+    this.shakeTime = 0.55;
+    this.shakeIntensity = 18;
+    this.spawnLifeLossWave(x, y, color);
+    this.spawnBurst(x, y, color, 28, 320);
+    for (let i = 0; i < 22; i++) {
+      const a = (Math.PI * 2 * i) / 22 + (Math.random() - 0.5) * 0.3;
+      const spd = 110 + Math.random() * 240;
+      this.shatterShards.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 14,
+        size: 10 + Math.random() * 14,
+        color: i % 2 === 0 ? color : '#fef08a',
+        life: 1.8 + Math.random() * 0.8,
+        maxLife: 2.6,
+      });
+    }
   }
 
   drawArenaBackground(ctx, state) {
@@ -416,8 +414,12 @@ export class ArenaRenderer {
       this.drawMovePreview(ctx, myHero, ui.previewDashPos, ARENA.D2, '#34d399');
     }
 
-    this.drawHeroToken(ctx, state.heroes.p2, this.visual.p2, state.activePlayer === 'p2', false);
-    this.drawHeroToken(ctx, state.heroes.p1, this.visual.p1, state.activePlayer === 'p1', true);
+    if (this.hiddenHeroId !== 'p2') {
+      this.drawHeroToken(ctx, state.heroes.p2, this.visual.p2, state.activePlayer === 'p2', false);
+    }
+    if (this.hiddenHeroId !== 'p1') {
+      this.drawHeroToken(ctx, state.heroes.p1, this.visual.p1, state.activePlayer === 'p1', true);
+    }
 
     for (let i = this.waves.length - 1; i >= 0; i--) {
       const w = this.waves[i];
@@ -445,6 +447,34 @@ export class ArenaRenderer {
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Éclats du jeton brisé à l'élimination
+    for (let i = this.shatterShards.length - 1; i >= 0; i--) {
+      const s = this.shatterShards[i];
+      s.life -= dt;
+      if (s.life <= 0) { this.shatterShards.splice(i, 1); continue; }
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vx *= 0.96;
+      s.vy *= 0.96;
+      s.rot += s.vRot * dt;
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.rot);
+      ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+      ctx.fillStyle = s.color;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -s.size);
+      ctx.lineTo(s.size * 0.65, 0);
+      ctx.lineTo(0, s.size);
+      ctx.lineTo(-s.size * 0.65, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
     }
 
