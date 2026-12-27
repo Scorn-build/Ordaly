@@ -209,7 +209,7 @@ export class GameController {
           <div id="hud-ai-wait" class="hidden items-center justify-center py-2 text-xs font-bold text-red-200 drop-shadow">L'IA (P2) joue…</div>
         </footer>
 
-        <div id="log-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+        <div id="log-modal" class="absolute inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
           <div class="w-full max-w-sm max-h-[75vh] bg-[#0f141e] border border-slate-700 rounded-2xl p-4 flex flex-col gap-3">
             <div class="flex items-center justify-between">
               <h3 class="text-sm font-black text-white flex items-center gap-1.5"><span>⚔️</span><span>Journal du duel</span></h3>
@@ -219,9 +219,9 @@ export class GameController {
           </div>
         </div>
 
-        <div id="end-fade" class="fixed inset-0 z-40 pointer-events-none bg-black opacity-0 transition-opacity duration-1000"></div>
+        <div id="end-fade" class="absolute inset-0 z-40 pointer-events-none bg-black opacity-0 transition-opacity duration-1000"></div>
 
-        <div id="end-modal" class="fixed inset-0 z-50 hidden flex-col items-center justify-between p-6 text-center bg-black overflow-hidden">
+        <div id="end-modal" class="absolute inset-0 z-50 hidden flex-col items-center justify-between p-6 text-center bg-black overflow-hidden">
           <img
             id="end-bg-img"
             src=""
