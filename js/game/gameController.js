@@ -204,6 +204,21 @@ export class GameController {
             <div class="flex items-center gap-2">
               <button id="btn-confirm-action" class="hud-btn flex-1 py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs shadow-lg" disabled>UTILISER</button>
               <button id="btn-pass-turn" class="hud-btn py-2 px-4 rounded-xl bg-slate-950/60 border border-slate-500/60 text-slate-100 font-bold text-xs backdrop-blur-sm shadow-lg">PASSER</button>
+            </div>
+          </div>
+          <div id="hud-ai-wait" class="hidden items-center justify-center py-2 text-xs font-bold text-red-200 drop-shadow">L'IA (P2) joue…</div>
+        </footer>
+
+        <div id="log-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+          <div class="w-full max-w-sm max-h-[75vh] bg-[#0f141e] border border-slate-700 rounded-2xl p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-black text-white flex items-center gap-1.5"><span>⚔️</span><span>Journal du duel</span></h3>
+              <button id="btn-close-log" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200">Fermer</button>
+            </div>
+            <div id="log-modal-list" class="flex flex-col gap-1.5 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
         <div id="end-fade" class="fixed inset-0 z-40 pointer-events-none bg-black opacity-0 transition-opacity duration-1000"></div>
 
         <div id="end-modal" class="fixed inset-0 z-50 hidden flex-col items-center justify-between p-6 text-center bg-black bg-cover bg-center bg-no-repeat">
@@ -518,12 +533,6 @@ export class GameController {
       modal.classList.add('flex');
       AudioManager.play(iWon ? 'win' : 'defeat');
     }, 3000);
-  }
-    this.root.querySelector('#end-cause').textContent = `Cause : ${this.state.winCause}`;
-    const modal = this.root.querySelector('#end-modal');
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-    AudioManager.play(iWon ? 'win' : 'defeat');
   }
 
   updateHUD() {
