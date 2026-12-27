@@ -1,10 +1,11 @@
-// Contrôleur de partie : relie RulesEngine, ArenaRenderer, SoundFX, TacticalAI et le HUD
+// Contrôleur de partie : relie RulesEngine, ArenaRenderer, SoundFX, AudioManager, TacticalAI et le HUD
 import { ARENA } from './constants.js';
 import { Geometry } from './geometry.js';
 import { RulesEngine } from './rulesEngine.js';
 import { TacticalAI } from './ai.js';
 import { ArenaRenderer } from './renderer.js';
 import { SoundFX } from './sound.js';
+import { AudioManager } from './audioManager.js';
 import { OnlineMatch } from '../network/onlineMatch.js';
 
 export class GameController {
@@ -149,7 +150,10 @@ export class GameController {
               <span class="text-[9px] uppercase text-slate-200/80 font-semibold">Tour</span>
               <span class="text-sm font-black text-white leading-none" id="turn-counter">1</span>
               <span id="turn-timer" class="hidden text-[11px] font-black text-amber-300 leading-none mt-0.5">30s</span>
-              <button id="btn-quit-match" class="text-[9px] text-slate-200/80 underline mt-0.5">Quitter</button>
+              <div class="flex items-center gap-1.5 mt-0.5">
+                <button id="btn-quit-match" class="text-[9px] text-slate-200/80 underline">Quitter</button>
+                <button id="btn-toggle-audio" class="text-[10px] leading-none" title="Son">${AudioManager.muted ? '🔇' : '🔊'}</button>
+              </div>
             </div>
             <div class="flex-1 flex items-center gap-2 bg-slate-950/40 backdrop-blur-sm border border-red-500/40 rounded-xl px-2.5 py-1.5 min-w-0 text-right">
               <div class="min-w-0 flex-1">
@@ -230,6 +234,10 @@ export class GameController {
   bindEvents() {
     window.addEventListener('resize', () => this.renderer.resize());
     this.root.querySelector('#btn-quit-match')?.addEventListener('click', () => { this.destroy(); this.onExit(false); });
+    this.root.querySelector('#btn-toggle-audio')?.addEventListener('click', (e) => {
+      const muted = AudioManager.toggleMute();
+      e.currentTarget.textContent = muted ? '🔇' : '🔊';
+    });
     this.root.querySelector('#btn-end-home')?.addEventListener('click', () => { this.destroy(); this.onExit(this.state.winner === this.myRole); });
     this.root.querySelector('#btn-mode-walk')?.addEventListener('click', () => {
       this.state.moveMode = 'walk';
@@ -247,7 +255,9 @@ export class GameController {
       const me = this.state.heroes[this.myRole];
       const dest = this.ui.previewMovePos || { x: me.x, y: me.y };
       const res = RulesEngine.applyMove(this.state, this.myRole, dest.x, dest.y, this.state.moveMode);
-      if (Geometry.distCenters(res.from.x, res.from.y, res.to.x, res.to.y) > 4) this.sound.playStep();
+      if (Geometry.distCenters(res.from.x, res.from.y, res.to.x, res.to.y) > 4) {
+        AudioManager.play(this.state.moveMode === 'run' ? 'course' : 'marche');
+      }
       this.ui.previewMovePos = null;
       this.syncOnlineState();
       this.updateHUD();
@@ -359,6 +369,9 @@ export class GameController {
       ? 'base'
       : (def.skills[this.ui.selectedAction]?.id || null);
 
+    // Lecture du son correspondant à l'attaque ou à la compétence choisie
+    AudioManager.playSkill(chosenSkillId, me.classId);
+
     const events =
       this.ui.selectedAction === 'base'
         ? RulesEngine.applyBaseAttack(this.state, this.myRole)
@@ -442,7 +455,7 @@ export class GameController {
       if (this.state.phase === 'move') {
         const mv = TacticalAI.chooseMove(this.state);
         const res = RulesEngine.applyMove(this.state, 'p2', mv.x, mv.y, mv.mode);
-        this.sound.playStep();
+        AudioManager.play(mv.mode === 'run' ? 'course' : 'marche');
         this.updateHUD();
         if (res.won) { this.showEndScreen(); return; }
       }
@@ -454,10 +467,13 @@ export class GameController {
           this.updateHUD();
           return;
         }
-        if (act.type === 'base') this.triggerFX(RulesEngine.applyBaseAttack(this.state, 'p2'), 'base', 'p2');
-        else if (act.type === 'skill') {
+        if (act.type === 'base') {
+          AudioManager.playSkill('base', this.state.heroes.p2.classId);
+          this.triggerFX(RulesEngine.applyBaseAttack(this.state, 'p2'), 'base', 'p2');
+        } else if (act.type === 'skill') {
           const def = RulesEngine.getHeroDef(this.state.heroes.p2);
           const skId = def.skills[act.index]?.id || null;
+          AudioManager.playSkill(skId, this.state.heroes.p2.classId);
           this.triggerFX(RulesEngine.applySkill(this.state, 'p2', act.index, act.target || null), skId, 'p2');
         }
         this.updateHUD();
