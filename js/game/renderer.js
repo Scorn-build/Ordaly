@@ -167,7 +167,23 @@ export class ArenaRenderer {
 
   drawArenaBackground(ctx, state) {
     ctx.save();
-    if (this.terrainImage && this.terrainImage.complete && this.terrainImage.naturalWidth > 0) {
+    if (this.terrain && this.terrain.id !== 'default') {
+      const grad = ctx.createRadialGradient(ARENA.W * 0.5, ARENA.H * 0.45, 60, ARENA.W * 0.5, ARENA.H * 0.5, ARENA.H * 0.65);
+      grad.addColorStop(0, this.terrain.inner);
+      grad.addColorStop(0.65, this.terrain.mid);
+      grad.addColorStop(1, this.terrain.outer);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, ARENA.W, ARENA.H);
+
+      ctx.strokeStyle = this.terrain.grid;
+      ctx.lineWidth = 1.5;
+      for (let x = 90; x < ARENA.W; x += 90) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ARENA.H); ctx.stroke();
+      }
+      for (let y = 90; y < ARENA.H; y += 90) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ARENA.W, y); ctx.stroke();
+      }
+    } else if (this.terrainImage && this.terrainImage.complete && this.terrainImage.naturalWidth > 0) {
       ctx.drawImage(this.terrainImage, 0, 0, ARENA.W, ARENA.H);
       ctx.fillStyle = 'rgba(6, 8, 13, 0.2)';
       ctx.fillRect(0, 0, ARENA.W, ARENA.H);
@@ -411,7 +427,7 @@ export class ArenaRenderer {
 
     if (this.shakeTime > 0) {
       this.shakeTime = Math.max(0, this.shakeTime - dt);
-      const amt = this.shakeIntensity * (this.shakeTime / 0.2);
+      const amt = this.shakeIntensity * Math.min(1, this.shakeTime / 0.2);
       ctx.translate((Math.random() - 0.5) * amt * 2, (Math.random() - 0.5) * amt * 2);
     }
 
@@ -511,7 +527,7 @@ export class ArenaRenderer {
         ctx.translate(e.x, e.y);
         ctx.rotate(e.rot + p * 0.28);
         ctx.globalAlpha = alpha;
-        if (e.isP2) {
+        if (e.isP2 && 'filter' in ctx) {
           ctx.filter = 'hue-rotate(-38deg) saturate(1.35)';
         }
         ctx.drawImage(elimImg, -size / 2, -size / 2, size, size);
@@ -520,6 +536,28 @@ export class ArenaRenderer {
       if (e.t >= e.dur) {
         this.elimAnims.splice(i, 1);
       }
+    }
+
+    // Gemmes volantes (vol / transfert)
+    for (let i = this.flyingGems.length - 1; i >= 0; i--) {
+      const g = this.flyingGems[i];
+      g.t += dt;
+      const p = Math.min(1, g.t / g.dur);
+      const x = g.fromX + (g.toX - g.fromX) * p;
+      const y = g.fromY + (g.toY - g.fromY) * p - Math.sin(p * Math.PI) * 48;
+      ctx.save();
+      ctx.fillStyle = g.color;
+      ctx.shadowColor = g.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 12);
+      ctx.lineTo(x + 9, y);
+      ctx.lineTo(x, y + 12);
+      ctx.lineTo(x - 9, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      if (g.t >= g.dur) this.flyingGems.splice(i, 1);
     }
 
     for (let i = this.attacks.length - 1; i >= 0; i--) {
