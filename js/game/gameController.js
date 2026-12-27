@@ -217,35 +217,35 @@ export class GameController {
             </div>
             <div id="log-modal-list" class="flex flex-col gap-1.5 overflow-y-auto pr-1"></div>
           </div>
-        </div>
+        <div id="end-fade" class="absolute inset-0 z-40 pointer-events-none bg-black/80 backdrop-blur-sm opacity-0 transition-opacity duration-1000"></div>
 
-        <div id="end-fade" class="absolute inset-0 z-40 pointer-events-none bg-black opacity-0 transition-opacity duration-1000"></div>
+        <div id="end-modal" class="absolute inset-0 z-50 hidden items-center justify-center p-4">
+          <div id="end-card" class="relative w-full h-full max-w-md rounded-3xl overflow-hidden border-2 border-amber-400/70 shadow-[0_20px_60px_rgba(0,0,0,0.95)] flex flex-col items-center justify-between p-6 text-center bg-black">
+            <img
+              id="end-bg-img"
+              src=""
+              alt=""
+              class="absolute inset-0 w-full h-full object-cover pointer-events-none"
+            />
+            <div class="absolute inset-0 bg-gradient-to-b from-black/80 via-black/15 to-black/85 pointer-events-none"></div>
 
-        <div id="end-modal" class="absolute inset-0 z-50 hidden flex-col items-center justify-between p-6 text-center bg-black overflow-hidden">
-          <img
-            id="end-bg-img"
-            src=""
-            alt=""
-            class="absolute inset-0 w-full h-full object-cover pointer-events-none"
-          />
-          <div class="absolute inset-0 bg-gradient-to-b from-black/75 via-black/25 to-black/85 pointer-events-none"></div>
+            <div class="relative z-10 mt-14 flex flex-col items-center gap-2.5">
+              <h2
+                id="end-title"
+                class="text-4xl font-black tracking-[0.2em] uppercase drop-shadow-[0_6px_18px_rgba(0,0,0,0.95)]"
+                style="font-family: 'Cinzel', Georgia, serif;"
+              ></h2>
+              <p id="end-coins" class="px-3.5 py-1 rounded-full bg-black/55 border border-amber-300/40 backdrop-blur-sm text-xs font-black tracking-wide text-amber-200 shadow-lg"></p>
+              <p id="end-cause" class="px-3 py-0.5 rounded-full bg-black/45 text-[11px] font-semibold text-slate-200/95 drop-shadow"></p>
+            </div>
 
-          <div class="relative z-10 mt-6 flex flex-col items-center gap-2">
-            <h2
-              id="end-title"
-              class="text-4xl font-black tracking-[0.18em] uppercase drop-shadow-[0_6px_18px_rgba(0,0,0,0.95)]"
-              style="font-family: 'Cinzel', Georgia, serif;"
-            ></h2>
-            <p id="end-coins" class="text-sm font-black tracking-wide text-amber-200 drop-shadow"></p>
-            <p id="end-cause" class="text-xs font-semibold text-slate-200/90 drop-shadow"></p>
+            <button
+              id="btn-end-home"
+              class="relative z-10 hud-btn w-full max-w-xs mb-3 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-sm uppercase tracking-widest border border-amber-200 shadow-2xl"
+            >
+              Continuer
+            </button>
           </div>
-
-          <button
-            id="btn-end-home"
-            class="relative z-10 hud-btn w-full max-w-xs mb-4 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-sm uppercase tracking-widest border border-amber-200 shadow-2xl"
-          >
-            Continuer
-          </button>
         </div>
       </div>
     `;
@@ -529,6 +529,7 @@ export class GameController {
 
     this.endTimeoutId = setTimeout(() => {
       const modal = this.root.querySelector('#end-modal');
+      const card = this.root.querySelector('#end-card');
       const bgImg = this.root.querySelector('#end-bg-img');
       const titleEl = this.root.querySelector('#end-title');
       const coinsEl = this.root.querySelector('#end-coins');
@@ -548,14 +549,23 @@ export class GameController {
         bgImg.src = `assets/images/ui/${baseName}.jpeg`;
       }
 
+      if (card) {
+        card.className = `relative w-full h-full max-w-md rounded-3xl overflow-hidden border-2 shadow-[0_20px_60px_rgba(0,0,0,0.95)] flex flex-col items-center justify-between p-6 text-center bg-black ${
+          iWon ? 'border-amber-400/80 shadow-amber-500/20' : 'border-red-500/80 shadow-red-900/40'
+        }`;
+      }
+
       titleEl.textContent = iWon ? 'VICTOIRE' : 'DÉFAITE';
-      titleEl.className = `text-4xl font-black tracking-[0.18em] uppercase drop-shadow-[0_6px_18px_rgba(0,0,0,0.95)] ${
+      titleEl.className = `text-4xl font-black tracking-[0.2em] uppercase drop-shadow-[0_6px_18px_rgba(0,0,0,0.95)] ${
         iWon ? 'text-amber-300' : 'text-red-400'
       }`;
 
-      coinsEl.textContent = this.isOnline
-        ? ''
-        : (iWon ? '+50 🪙 gagnées' : '+15 🪙 gagnées');
+      if (this.isOnline) {
+        coinsEl.classList.add('hidden');
+      } else {
+        coinsEl.classList.remove('hidden');
+        coinsEl.textContent = iWon ? '+50 🪙 gagnées' : '+15 🪙 gagnées';
+      }
       causeEl.textContent = `Méthode : ${this.state.winCause}`;
 
       modal.classList.remove('hidden');
