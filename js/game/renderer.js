@@ -329,28 +329,6 @@ export class ArenaRenderer {
       }
     }
 
-    if (hero.drained || hero.drainStage > 0) {
-      ctx.strokeStyle = '#e879f9';
-      ctx.lineWidth = 4.5;
-      ctx.setLineDash([7, 5]);
-      ctx.beginPath();
-      ctx.arc(x, y, r + 14 + Math.sin(this.time * 8) * 2, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.fillStyle = '#581c87';
-      ctx.strokeStyle = '#f0abfc';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(x - 36, y - r - 28, 72, 20, 8);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#f5d0fe';
-      ctx.font = '900 11px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('DRAIN', x, y - r - 18);
-    }
     ctx.restore();
   }
 
