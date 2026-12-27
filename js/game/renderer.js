@@ -757,4 +757,6 @@ export class ArenaRenderer {
 
     ctx.restore();
   }
+
+  drawMovePreview(ctx, p1, dest, range, modeColor) {
 }
