@@ -531,9 +531,19 @@ export class GameController {
     const iWon = this.state.winner === this.myRole;
     const loserId = this.state.winner === 'p1' ? 'p2' : 'p1';
     const loser = this.state.heroes[loserId];
+    const causeRaw = String(this.state.winCause || '').toLowerCase();
+    const isAltarWin = causeRaw.includes('autel') || causeRaw.includes('altar');
 
-    // 1. Brise le jeton du perdant et joue elim.mp3
-    if (loser) {
+    if (isAltarWin) {
+      // Victoire par l'Autel : l'Autel brille et clignote, le jeton ennemi n'est pas détruit
+      if (typeof this.renderer.spawnAltarVictoryGlow === 'function') {
+        this.renderer.spawnAltarVictoryGlow(3.4);
+      } else {
+        this.renderer.spawnLifeLossWave(ARENA.ALTAR_X, ARENA.ALTAR_Y, '#facc15');
+        this.renderer.spawnBurst(ARENA.ALTAR_X, ARENA.ALTAR_Y, '#fef08a', 24, 240);
+      }
+    } else if (loser) {
+      // Victoire par KO / élimination : brise le jeton du perdant et joue elim.mp3
       const color = loserId === 'p1' ? '#facc15' : '#ef4444';
       if (typeof this.renderer.spawnTokenShatter === 'function') {
         this.renderer.spawnTokenShatter(loser.x, loser.y, color, loserId);
@@ -589,7 +599,18 @@ export class GameController {
         coinsEl.classList.remove('hidden');
         coinsEl.textContent = iWon ? '+50 🪙 gagnées' : '+15 🪙 gagnées';
       }
-      causeEl.textContent = `Méthode : ${this.state.winCause}`;
+
+      let endMessage = '';
+      if (iWon) {
+        endMessage = isAltarWin
+          ? 'Vous avez réussi à apporter 3 gemmes à l’Autel avant votre adversaire. Félicitations !'
+          : 'Vous avez pris toutes les gemmes de votre adversaire, félicitations, vous êtes le vainqueur.';
+      } else {
+        endMessage = isAltarWin
+          ? 'L’adversaire a apporté les 3 gemmes sur l’Autel avant vous.'
+          : 'L’adversaire vous a pris toutes vos gemmes.';
+      }
+      causeEl.textContent = endMessage;
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
