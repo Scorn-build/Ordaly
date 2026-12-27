@@ -27,10 +27,9 @@ export class ArenaRenderer {
     this.terrainImage.src = 'assets/images/terrains/terrain.jpg';
     this.altarImage = new Image();
     this.altarImage.src = 'assets/images/terrains/autel.png';
-
-    // Préchargement des 5 sprites d'effets spéciaux (fond noir rendu transparent via 'screen')
+    // Préchargement des sprites d'effets spéciaux
     this.fxImages = {};
-    ['rayon_noir', 'double_dagues', 'coup_de_crane', 'cage_obscure', 'drain_de_vie'].forEach(key => {
+    ['rayon_noir', 'double_dagues', 'coup_de_crane', 'cage_obscure', 'drain_de_vie', 'elim'].forEach(key => {
       const img = new Image();
       img.src = `assets/images/fx/${key}.png`;
       this.fxImages[key] = img;
@@ -45,6 +44,7 @@ export class ArenaRenderer {
     this.flyingGems = [];
     this.attacks = [];
     this.shatterShards = [];
+    this.elimAnims = [];
     this.hiddenHeroId = null;
     this.shakeTime = 0;
     this.shakeIntensity = 0;
@@ -70,26 +70,26 @@ export class ArenaRenderer {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.scaleX = cssW / ARENA.W;
     this.scaleY = cssH / ARENA.H;
-  }
+  // Brise le jeton du héros éliminé en animant assets/images/fx/elim.png
+  spawnTokenShatter(x, y, color = '#ef4444', heroId = null) {
+    if (heroId) this.hiddenHeroId = heroId;
+    this.shakeTime = 0.5;
+    this.shakeIntensity = 16;
+    this.spawnLifeLossWave(x, y, color);
 
-  clientToArena(clientX, clientY) {
-    const rect = this.canvas.getBoundingClientRect();
-    return {
-      x: ((clientX - rect.left) / Math.max(1, rect.width)) * ARENA.W,
-      y: ((clientY - rect.top) / Math.max(1, rect.height)) * ARENA.H,
-    };
-  }
-
-  syncVisualInstant(state) {
-    this.visual.p1 = { x: state.heroes.p1.x, y: state.heroes.p1.y };
-    this.visual.p2 = { x: state.heroes.p2.x, y: state.heroes.p2.y };
-  }
-
-  spawnBurst(x, y, color, count = 18, speed = 220) {
-    for (let i = 0; i < count; i++) {
-      const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-      const v = speed * (0.35 + Math.random() * 0.75);
-      this.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.45 + Math.random() * 0.25, maxLife: 0.7, color, r: 3 + Math.random() * 4 });
+    const elimImg = this.fxImages.elim;
+    if (elimImg && elimImg.complete && elimImg.naturalWidth > 0) {
+      this.elimAnims.push({
+        x,
+        y,
+        t: 0,
+        dur: 2.0,
+        rot: (Math.random() - 0.5) * 0.25,
+        isP2: heroId === 'p2',
+      });
+    } else {
+      // Secours si l'image n'est pas encore chargée
+      this.spawnBurst(x, y, color, 20, 260);
     }
   }
 
@@ -505,6 +505,33 @@ export class ArenaRenderer {
       ctx.fill();
       ctx.stroke();
       ctx.restore();
+    }
+
+    // Animation de mort avec le PNG elim.png
+    for (let i = this.elimAnims.length - 1; i >= 0; i--) {
+      const e = this.elimAnims[i];
+      e.t += dt;
+      const p = Math.min(1, e.t / e.dur);
+      const elimImg = this.fxImages.elim;
+      if (elimImg && elimImg.complete && elimImg.naturalWidth > 0) {
+        // Zoom explosif au début puis ralentissement doux
+        const easeOut = 1 - Math.pow(1 - p, 3);
+        const size = ARENA.HERO_R * (1.8 + easeOut * 3.4);
+        const alpha = p < 0.45 ? 1 : Math.max(0, 1 - (p - 0.45) / 0.55);
+
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.rotate(e.rot + p * 0.28);
+        ctx.globalAlpha = alpha;
+        if (e.isP2) {
+          ctx.filter = 'hue-rotate(-38deg) saturate(1.35)';
+        }
+        ctx.drawImage(elimImg, -size / 2, -size / 2, size, size);
+        ctx.restore();
+      }
+      if (e.t >= e.dur) {
+        this.elimAnims.splice(i, 1);
+      }
     }
 
     for (let i = this.attacks.length - 1; i >= 0; i--) {
