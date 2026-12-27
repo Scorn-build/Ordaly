@@ -12,6 +12,8 @@ const SOUND_PATHS = {
   fureur_ogre: 'assets/audio/fureur_ogre.mp3',
   drain_dv: 'assets/audio/drain_dv.mp3',
   renfo: 'assets/audio/renfo.mp3',
+  win: 'assets/audio/win.mp3',
+  defeat: 'assets/audio/defeat.mp3',
 };
 
 const MUTE_KEY = 'ordaly_audio_muted';
@@ -31,7 +33,7 @@ class AudioManagerClass {
       audio.preload = 'auto';
       if (key === 'main_theme') {
         audio.loop = true;
-        audio.volume = 0.15;
+        audio.volume = 0.35;
       } else {
         audio.volume = 0.75;
       }
@@ -56,6 +58,14 @@ class AudioManagerClass {
     theme.play().catch(() => {
       this.themeStarted = false;
     });
+  }
+
+  stopTheme() {
+    const theme = this.sounds.main_theme;
+    if (!theme) return;
+    theme.pause();
+    theme.currentTime = 0;
+    this.themeStarted = false;
   }
 
   setMuted(muted) {
