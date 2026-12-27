@@ -550,17 +550,16 @@ export class GameController {
     }
 
     const renderGems = (el, h, cls, key) => {
-      if (!this.maxGemsSeen) this.maxGemsSeen = { p1: 2, p2: 2 };
-      this.maxGemsSeen[key] = Math.max(this.maxGemsSeen[key] || 2, h.gems);
-      const totalSlots = this.maxGemsSeen[key];
-
-      el.innerHTML = Array.from({ length: totalSlots }, (_, i) => {
-        if (i >= h.gems) {
-          return `<div class="gem-sprite gem-broken" style="animation-delay:${i * 0.08}s"></div>`;
+      if (!el) return;
+      const isCursed = Boolean(h.drained || h.drainStage > 0);
+      el.innerHTML = Array.from({ length: h.gems }, (_, i) => {
+        const isLastGem = i === h.gems - 1;
+        // La gemme brisée n'apparaît QUE lorsque le Drain de vie fragilise une gemme (malédiction)
+        if (isCursed && isLastGem) {
+          return `<div class="gem-sprite gem-broken gem-drained" style="animation-delay:${i * 0.12}s"></div>`;
         }
         const shieldCls = i < h.shields ? 'gem-shielded' : '';
-        const drainCls = (h.drained || h.drainStage > 0) && i === h.gems - 1 ? 'gem-drained' : '';
-        return `<div class="gem-sprite ${cls} ${shieldCls} ${drainCls}" style="animation-delay:${i * 0.18}s"></div>`;
+        return `<div class="gem-sprite ${cls} ${shieldCls}" style="animation-delay:${i * 0.18}s"></div>`;
       }).join('');
     };
     renderGems(this.root.querySelector('#p1-gems'), p1, 'gem-p1', 'p1');
