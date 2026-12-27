@@ -17,6 +17,8 @@ export class GameController {
     this.turnTimerId = null;
     this.turnTimeLeft = 30;
     this.lastTurnKey = null;
+    this.endSequenceStarted = false;
+    this.endTimeoutId = null;
     this.maxGemsSeen = { p1: 2, p2: 2 };
 
     this.isOnline = Boolean(config.roomId);
@@ -72,6 +74,7 @@ export class GameController {
     if (this.aiTimer) clearTimeout(this.aiTimer);
     if (this.rafId) cancelAnimationFrame(this.rafId);
     if (this.turnTimerId) clearInterval(this.turnTimerId);
+    if (this.endTimeoutId) clearTimeout(this.endTimeoutId);
     if (this.isOnline) OnlineMatch.stopListening();
   }
 
@@ -201,27 +204,27 @@ export class GameController {
             <div class="flex items-center gap-2">
               <button id="btn-confirm-action" class="hud-btn flex-1 py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs shadow-lg" disabled>UTILISER</button>
               <button id="btn-pass-turn" class="hud-btn py-2 px-4 rounded-xl bg-slate-950/60 border border-slate-500/60 text-slate-100 font-bold text-xs backdrop-blur-sm shadow-lg">PASSER</button>
-            </div>
-          </div>
-          <div id="hud-ai-wait" class="hidden items-center justify-center py-2 text-xs font-bold text-red-200 drop-shadow">L'IA (P2) joue…</div>
-        </footer>
+        <div id="end-fade" class="fixed inset-0 z-40 pointer-events-none bg-black opacity-0 transition-opacity duration-1000"></div>
 
-        <div id="log-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
-          <div class="w-full max-w-sm max-h-[75vh] bg-[#0f141e] border border-slate-700 rounded-2xl p-4 flex flex-col gap-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-black text-white flex items-center gap-1.5"><span>⚔️</span><span>Journal du duel</span></h3>
-              <button id="btn-close-log" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200">Fermer</button>
-            </div>
-            <div id="log-modal-list" class="flex flex-col gap-1.5 overflow-y-auto pr-1"></div>
-          </div>
-        </div>
+        <div id="end-modal" class="fixed inset-0 z-50 hidden flex-col items-center justify-between p-6 text-center bg-black bg-cover bg-center bg-no-repeat">
+          <div class="absolute inset-0 bg-gradient-to-b from-black/75 via-black/25 to-black/85 pointer-events-none"></div>
 
-        <div id="end-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 p-4">
-          <div class="w-full max-w-sm bg-[#0f141e] border border-slate-700 rounded-2xl p-6 text-center flex flex-col gap-4">
-            <h2 id="end-title" class="text-2xl font-black text-white"></h2>
-            <p id="end-cause" class="text-xs text-amber-300"></p>
-            <button id="btn-end-home" class="hud-btn w-full py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-xs uppercase">Retour Accueil</button>
+          <div class="relative z-10 mt-6 flex flex-col items-center gap-2">
+            <h2
+              id="end-title"
+              class="text-4xl font-black tracking-[0.18em] uppercase drop-shadow-[0_6px_18px_rgba(0,0,0,0.95)]"
+              style="font-family: 'Cinzel', Georgia, serif;"
+            ></h2>
+            <p id="end-coins" class="text-sm font-black tracking-wide text-amber-200 drop-shadow"></p>
+            <p id="end-cause" class="text-xs font-semibold text-slate-200/90 drop-shadow"></p>
           </div>
+
+          <button
+            id="btn-end-home"
+            class="relative z-10 hud-btn w-full max-w-xs mb-4 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-sm uppercase tracking-widest border border-amber-200 shadow-2xl"
+          >
+            Continuer
+          </button>
         </div>
       </div>
     `;
@@ -474,12 +477,48 @@ export class GameController {
   }
 
   showEndScreen() {
+    if (this.endSequenceStarted) return;
+    this.endSequenceStarted = true;
+
     const iWon = this.state.winner === this.myRole;
-    if (this.isOnline) {
-      this.root.querySelector('#end-title').textContent = iWon ? 'VICTOIRE !' : 'DÉFAITE';
-    } else {
-      this.root.querySelector('#end-title').textContent = iWon ? 'VICTOIRE ! (+50 🪙)' : 'DÉFAITE (+15 🪙)';
+    const loserId = this.state.winner === 'p1' ? 'p2' : 'p1';
+    const loser = this.state.heroes[loserId];
+
+    // 1. Brise le jeton du perdant et joue elim.mp3
+    if (loser) {
+      const color = loserId === 'p1' ? '#facc15' : '#ef4444';
+      this.renderer.spawnTokenShatter(loser.x, loser.y, color, loserId);
     }
+    AudioManager.play('elim');
+
+    // 2. Après 2s : fondu au noir. Après 3s : affichage de l'écran Victoire/Défaite
+    const fadeEl = this.root.querySelector('#end-fade');
+    setTimeout(() => {
+      if (fadeEl) fadeEl.style.opacity = '1';
+    }, 2000);
+
+    this.endTimeoutId = setTimeout(() => {
+      const modal = this.root.querySelector('#end-modal');
+      const titleEl = this.root.querySelector('#end-title');
+      const coinsEl = this.root.querySelector('#end-coins');
+      const causeEl = this.root.querySelector('#end-cause');
+
+      modal.style.backgroundImage = `url('assets/images/ui/${iWon ? 'win_bg.jpg' : 'defeat_bg.jpg'}')`;
+      titleEl.textContent = iWon ? 'VICTOIRE' : 'DÉFAITE';
+      titleEl.className = `text-4xl font-black tracking-[0.18em] uppercase drop-shadow-[0_6px_18px_rgba(0,0,0,0.95)] ${
+        iWon ? 'text-amber-300' : 'text-red-400'
+      }`;
+
+      coinsEl.textContent = this.isOnline
+        ? ''
+        : (iWon ? '+50 🪙 gagnées' : '+15 🪙 gagnées');
+      causeEl.textContent = `Méthode : ${this.state.winCause}`;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      AudioManager.play(iWon ? 'win' : 'defeat');
+    }, 3000);
+  }
     this.root.querySelector('#end-cause').textContent = `Cause : ${this.state.winCause}`;
     const modal = this.root.querySelector('#end-modal');
     modal.classList.remove('hidden');
