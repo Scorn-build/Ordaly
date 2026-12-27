@@ -503,7 +503,7 @@ export class GameController {
       const coinsEl = this.root.querySelector('#end-coins');
       const causeEl = this.root.querySelector('#end-cause');
 
-      modal.style.backgroundImage = `url('assets/images/ui/${iWon ? 'win_bg.jpg' : 'defeat_bg.jpg'}')`;
+      modal.style.backgroundImage = `url('assets/images/ui/${iWon ? 'win_bg.jpeg' : 'defeat_bg.jpeg'}')`;
       titleEl.textContent = iWon ? 'VICTOIRE' : 'DÉFAITE';
       titleEl.className = `text-4xl font-black tracking-[0.18em] uppercase drop-shadow-[0_6px_18px_rgba(0,0,0,0.95)] ${
         iWon ? 'text-amber-300' : 'text-red-400'
