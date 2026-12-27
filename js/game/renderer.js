@@ -72,6 +72,39 @@ export class ArenaRenderer {
     this.scaleY = cssH / ARENA.H;
   }
 
+  syncVisualInstant(state) {
+    if (!state?.heroes) return;
+    this.visual.p1.x = state.heroes.p1.x;
+    this.visual.p1.y = state.heroes.p1.y;
+    this.visual.p2.x = state.heroes.p2.x;
+    this.visual.p2.y = state.heroes.p2.y;
+  }
+
+  clientToArena(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const x = (clientX - rect.left) / (this.scaleX || 1);
+    const y = (clientY - rect.top) / (this.scaleY || 1);
+    return { x, y };
+  }
+
+  spawnBurst(x, y, color = '#facc15', count = 14, speed = 200) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = speed * (0.35 + Math.random() * 0.75);
+      const maxLife = 0.28 + Math.random() * 0.28;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        r: 2 + Math.random() * 4,
+        color,
+        life: maxLife,
+        maxLife,
+      });
+    }
+  }
+
   // Brise le jeton du héros éliminé en animant assets/images/fx/elim.png
   spawnTokenShatter(x, y, color = '#ef4444', heroId = null) {
     if (heroId) this.hiddenHeroId = heroId;
