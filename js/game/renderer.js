@@ -101,6 +101,35 @@ export class ArenaRenderer {
     this.flyingGems.push({ fromX, fromY, toX, toY, t: 0, dur: 0.45, color });
   }
 
+  spawnAttackFX(fromX, fromY, toX, toY, style = 'projectile', color = '#facc15') {
+    this.attacks.push({
+      fromX,
+      fromY,
+      toX,
+      toY,
+      style,
+      color,
+      t: 0,
+      dur:
+        style === 'beam'
+          ? 0.62
+          : style === 'drain_skulls'
+            ? 0.95
+            : style === 'stun_stars'
+              ? 1.15
+              : style === 'shatter_gem'
+                ? 0.85
+                : style === 'double_slash'
+                  ? 0.52
+                  : style === 'slash'
+                    ? 0.30
+                    : 0.28,
+      hitBurstDone: false,
+    });
+    this.shakeTime = style === 'beam' || style === 'shatter_gem' ? 0.35 : style === 'double_slash' || style === 'stun_stars' ? 0.24 : 0.14;
+    this.shakeIntensity = style === 'beam' ? 12 : style === 'shatter_gem' ? 11 : style === 'slash' || style === 'double_slash' ? 9 : 6;
+  }
+
   // Brise le jeton du héros éliminé en éclats
   spawnTokenShatter(x, y, color = '#ef4444', heroId = null) {
     if (heroId) this.hiddenHeroId = heroId;
