@@ -22,6 +22,7 @@ export class GameController {
     this.maxGemsSeen = { p1: 2, p2: 2 };
     this._onResize = () => this.renderer.resize();
     this._onPointerUp = () => { this.ui.isDragging = false; };
+    this.isOnline = Boolean(config.roomId);
     this.myRole = config.myRole || 'p1';
 
     this.mountHTML();
@@ -363,22 +364,6 @@ export class GameController {
     });
     window.addEventListener('pointerup', this._onPointerUp);
     window.addEventListener('pointercancel', this._onPointerUp);
-  }
-    };
-
-    this.canvas.addEventListener('pointerdown', (e) => {
-      if (!this.isMyTurn()) return;
-      if (this.state.phase !== 'move' && !this.ui.isSelectingDash) return;
-      this.ui.isDragging = true;
-      this.canvas.setPointerCapture?.(e.pointerId);
-      updatePreview(e);
-    });
-    this.canvas.addEventListener('pointermove', (e) => {
-      if (!this.ui.isDragging) return;
-      updatePreview(e);
-    });
-    window.addEventListener('pointerup', () => { this.ui.isDragging = false; });
-    window.addEventListener('pointercancel', () => { this.ui.isDragging = false; });
   }
 
   renderLogModal() {
