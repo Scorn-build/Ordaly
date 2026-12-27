@@ -48,6 +48,7 @@ export class ArenaRenderer {
     this.hiddenHeroId = null;
     this.shakeTime = 0;
     this.shakeIntensity = 0;
+    this.altarGlowTime = 0;
     this.time = 0;
   }
 
@@ -130,6 +131,13 @@ export class ArenaRenderer {
 
   spawnLifeLossWave(x, y, color = '#ef4444') {
     this.waves.push({ x, y, r: ARENA.HERO_R * 0.7, maxR: 185, life: 0.42, maxLife: 0.42, color });
+  }
+
+  // Halo clignotant sous l'Autel lors d'une victoire par l'Autel
+  spawnAltarVictoryGlow(duration = 3.2) {
+    this.altarGlowTime = Math.max(this.altarGlowTime || 0, duration);
+    this.spawnLifeLossWave(ARENA.ALTAR_X, ARENA.ALTAR_Y, '#facc15');
+    this.spawnBurst(ARENA.ALTAR_X, ARENA.ALTAR_Y, '#fef08a', 26, 260);
   }
 
   spawnFlyingGem(fromX, fromY, toX, toY, color = '#facc15') {
@@ -269,6 +277,37 @@ export class ArenaRenderer {
     ctx.beginPath();
     ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R, 0, Math.PI * 2);
     ctx.stroke();
+
+    // Effet de lumière clignotant sous l'Autel en cas de victoire par l'Autel
+    if (this.altarGlowTime > 0) {
+      const pulse = 0.55 + 0.45 * Math.sin(this.time * 16);
+      const glowRadius = ARENA.ALTAR_R + 36 + Math.sin(this.time * 12) * 14;
+      const altarGrad = ctx.createRadialGradient(
+        ARENA.ALTAR_X,
+        ARENA.ALTAR_Y,
+        ARENA.ALTAR_R * 0.4,
+        ARENA.ALTAR_X,
+        ARENA.ALTAR_Y,
+        glowRadius
+      );
+      altarGrad.addColorStop(0, `rgba(254, 240, 138, ${0.55 * pulse})`);
+      altarGrad.addColorStop(0.55, `rgba(250, 204, 21, ${0.42 * pulse})`);
+      altarGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = altarGrad;
+      ctx.beginPath();
+      ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(254, 249, 195, ${0.9 * pulse})`;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(ARENA.ALTAR_X, ARENA.ALTAR_Y, ARENA.ALTAR_R + 10 + pulse * 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.restore();
   }
 
@@ -415,6 +454,9 @@ export class ArenaRenderer {
 
   render(state, ui, dt) {
     this.time += dt;
+    if (this.altarGlowTime > 0) {
+      this.altarGlowTime = Math.max(0, this.altarGlowTime - dt);
+    }
     const lerp = 1 - Math.exp(-16 * dt);
     this.visual.p1.x += (state.heroes.p1.x - this.visual.p1.x) * lerp;
     this.visual.p1.y += (state.heroes.p1.y - this.visual.p1.y) * lerp;
