@@ -20,8 +20,8 @@ export class GameController {
     this.endSequenceStarted = false;
     this.endTimeoutId = null;
     this.maxGemsSeen = { p1: 2, p2: 2 };
-
-    this.isOnline = Boolean(config.roomId);
+    this._onResize = () => this.renderer.resize();
+    this._onPointerUp = () => { this.ui.isDragging = false; };
     this.myRole = config.myRole || 'p1';
 
     this.mountHTML();
@@ -75,6 +75,9 @@ export class GameController {
     if (this.rafId) cancelAnimationFrame(this.rafId);
     if (this.turnTimerId) clearInterval(this.turnTimerId);
     if (this.endTimeoutId) clearTimeout(this.endTimeoutId);
+    window.removeEventListener('resize', this._onResize);
+    window.removeEventListener('pointerup', this._onPointerUp);
+    window.removeEventListener('pointercancel', this._onPointerUp);
     if (this.isOnline) OnlineMatch.stopListening();
   }
 
@@ -267,13 +270,12 @@ export class GameController {
   }
 
   bindEvents() {
-    window.addEventListener('resize', () => this.renderer.resize());
+    window.addEventListener('resize', this._onResize);
     this.root.querySelector('#btn-quit-match')?.addEventListener('click', () => { this.destroy(); this.onExit(false); });
-    this.root.querySelector('#btn-end-home')?.addEventListener('click', () => { this.destroy(); this.onExit(this.state.winner === this.myRole); });
-    this.root.querySelector('#btn-mode-walk')?.addEventListener('click', () => {
-      this.state.moveMode = 'walk';
-      this.ui.previewMovePos = null;
-      this.updateHUD();
+    this.root.querySelector('#btn-end-home')?.addEventListener('click', () => {
+      const won = this.state?.winner === this.myRole;
+      this.destroy();
+      this.onExit(won);
     });
     this.root.querySelector('#btn-mode-run')?.addEventListener('click', () => {
       this.state.moveMode = 'run';
@@ -317,11 +319,13 @@ export class GameController {
 
     const logModal = this.root.querySelector('#log-modal');
     this.root.querySelector('#btn-open-log')?.addEventListener('click', () => {
+      this.ui.showLogModal = true;
       this.renderLogModal();
       logModal.classList.remove('hidden');
       logModal.classList.add('flex');
     });
     this.root.querySelector('#btn-close-log')?.addEventListener('click', () => {
+      this.ui.showLogModal = false;
       logModal.classList.add('hidden');
       logModal.classList.remove('flex');
     });
@@ -344,6 +348,22 @@ export class GameController {
           me.r, opp
         );
       }
+    };
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (!this.isMyTurn()) return;
+      if (this.state.phase !== 'move' && !this.ui.isSelectingDash) return;
+      this.ui.isDragging = true;
+      this.canvas.setPointerCapture?.(e.pointerId);
+      updatePreview(e);
+    });
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (!this.ui.isDragging) return;
+      updatePreview(e);
+    });
+    window.addEventListener('pointerup', this._onPointerUp);
+    window.addEventListener('pointercancel', this._onPointerUp);
+  }
     };
 
     this.canvas.addEventListener('pointerdown', (e) => {
