@@ -70,6 +70,8 @@ export class ArenaRenderer {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.scaleX = cssW / ARENA.W;
     this.scaleY = cssH / ARENA.H;
+  }
+
   // Brise le jeton du héros éliminé en animant assets/images/fx/elim.png
   spawnTokenShatter(x, y, color = '#ef4444', heroId = null) {
     if (heroId) this.hiddenHeroId = heroId;
@@ -128,31 +130,6 @@ export class ArenaRenderer {
     });
     this.shakeTime = style === 'beam' || style === 'shatter_gem' ? 0.35 : style === 'double_slash' || style === 'stun_stars' ? 0.24 : 0.14;
     this.shakeIntensity = style === 'beam' ? 12 : style === 'shatter_gem' ? 11 : style === 'slash' || style === 'double_slash' ? 9 : 6;
-  }
-
-  // Brise le jeton du héros éliminé en éclats
-  spawnTokenShatter(x, y, color = '#ef4444', heroId = null) {
-    if (heroId) this.hiddenHeroId = heroId;
-    this.shakeTime = 0.55;
-    this.shakeIntensity = 18;
-    this.spawnLifeLossWave(x, y, color);
-    this.spawnBurst(x, y, color, 28, 320);
-    for (let i = 0; i < 22; i++) {
-      const a = (Math.PI * 2 * i) / 22 + (Math.random() - 0.5) * 0.3;
-      const spd = 110 + Math.random() * 240;
-      this.shatterShards.push({
-        x,
-        y,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd,
-        rot: Math.random() * Math.PI * 2,
-        vRot: (Math.random() - 0.5) * 14,
-        size: 10 + Math.random() * 14,
-        color: i % 2 === 0 ? color : '#fef08a',
-        life: 1.8 + Math.random() * 0.8,
-        maxLife: 2.6,
-      });
-    }
   }
 
   drawArenaBackground(ctx, state) {
