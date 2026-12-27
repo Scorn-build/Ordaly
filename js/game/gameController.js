@@ -221,7 +221,13 @@ export class GameController {
 
         <div id="end-fade" class="fixed inset-0 z-40 pointer-events-none bg-black opacity-0 transition-opacity duration-1000"></div>
 
-        <div id="end-modal" class="fixed inset-0 z-50 hidden flex-col items-center justify-between p-6 text-center bg-black bg-cover bg-center bg-no-repeat">
+        <div id="end-modal" class="fixed inset-0 z-50 hidden flex-col items-center justify-between p-6 text-center bg-black overflow-hidden">
+          <img
+            id="end-bg-img"
+            src=""
+            alt=""
+            class="absolute inset-0 w-full h-full object-cover pointer-events-none"
+          />
           <div class="absolute inset-0 bg-gradient-to-b from-black/75 via-black/25 to-black/85 pointer-events-none"></div>
 
           <div class="relative z-10 mt-6 flex flex-col items-center gap-2">
@@ -523,11 +529,25 @@ export class GameController {
 
     this.endTimeoutId = setTimeout(() => {
       const modal = this.root.querySelector('#end-modal');
+      const bgImg = this.root.querySelector('#end-bg-img');
       const titleEl = this.root.querySelector('#end-title');
       const coinsEl = this.root.querySelector('#end-coins');
       const causeEl = this.root.querySelector('#end-cause');
 
-      modal.style.backgroundImage = `url('assets/images/ui/${iWon ? 'win_bg.jpeg' : 'defeat_bg.jpeg'}')`;
+      const baseName = iWon ? 'win_bg' : 'defeat_bg';
+      if (bgImg) {
+        bgImg.onerror = () => {
+          if (bgImg.src.endsWith('.jpeg')) {
+            bgImg.src = `assets/images/ui/${baseName}.jpg`;
+          } else if (bgImg.src.endsWith('.jpg')) {
+            bgImg.src = `assets/images/ui/${baseName}.png`;
+          } else {
+            bgImg.onerror = null;
+          }
+        };
+        bgImg.src = `assets/images/ui/${baseName}.jpeg`;
+      }
+
       titleEl.textContent = iWon ? 'VICTOIRE' : 'DÉFAITE';
       titleEl.className = `text-4xl font-black tracking-[0.18em] uppercase drop-shadow-[0_6px_18px_rgba(0,0,0,0.95)] ${
         iWon ? 'text-amber-300' : 'text-red-400'
