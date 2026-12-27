@@ -223,8 +223,10 @@ export const RulesEngine = {
     const events = [];
 
     if (skill.id === 'drain_de_vie') {
-      opp.drained = true;
-      opp.drainStage = 1;
+      if (opp.gems > 0) {
+        opp.drained = true;
+        opp.drainStage = 1;
+      }
       const detail = `Drain de vie ! Gemme infectée (affaiblie au tour 1, brisée au tour 2).`;
       state.lastLog = `${who} : ${detail}`;
       this.addLog(state, playerId, 'Compétence', detail);
@@ -330,22 +332,31 @@ export const RulesEngine = {
     state.moveMode = 'walk';
 
     const activeHero = state.heroes[next];
-    // Drain de vie de l'Occultiste : tour 1 affaiblit, tour 2 brise la gemme puis contamine la suivante
+    // Drain de vie de l'Occultiste : tour 1 affaiblit, tour 2 retire 1 gemme sans tuer directement à 0
     if (activeHero.drained) {
-      if (activeHero.drainStage === 1) {
-        const res = this.resolveSingleHit(state, opp, next);
-        events.push(res);
+      if (activeHero.gems <= 0) {
+        activeHero.drained = false;
         activeHero.drainStage = 0;
-        if (activeHero.gems <= 0) activeHero.drained = false;
-        const msg =
-          res.type === 'shield_broken'
-            ? 'Drain de vie brise 1 bouclier !'
-            : res.type === 'gem_stolen'
-              ? 'Drain de vie brise et vole 1 gemme !'
-              : 'Drain de vie élimine la cible !';
-        state.lastLog = msg;
-        this.addLog(state, opp, 'Compétence', msg);
-        if (state.phase === 'ended') return events;
+      } else if (activeHero.drainStage === 1) {
+        activeHero.drainStage = 0;
+        if (activeHero.shields > 0) {
+          activeHero.shields -= 1;
+          events.push({ type: 'shield_broken', attackerId: opp, defenderId: next });
+          const msg = 'Drain de vie brise 1 bouclier !';
+          state.lastLog = msg;
+          this.addLog(state, opp, 'Compétence', msg);
+        } else {
+          activeHero.gems = Math.max(0, activeHero.gems - 1);
+          state.heroes[opp].gems += 1;
+          if (activeHero.shields > activeHero.gems) activeHero.shields = activeHero.gems;
+          if (activeHero.gems <= 0) activeHero.drained = false;
+          this.checkWinConditions(state);
+          events.push({ type: 'gem_stolen', attackerId: opp, defenderId: next });
+          const msg = 'Drain de vie vole 1 gemme !';
+          state.lastLog = msg;
+          this.addLog(state, opp, 'Compétence', msg);
+          if (state.phase === 'ended') return events;
+        }
       } else {
         activeHero.drainStage = 1;
         const msg = `Drain de vie infecte et affaiblit la prochaine gemme de ${next === 'p1' ? 'P1' : 'IA'}.`;
