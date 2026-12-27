@@ -1,10 +1,9 @@
-// Contrôleur de partie : relie RulesEngine, ArenaRenderer, SoundFX, AudioManager, TacticalAI et le HUD
+// Contrôleur de partie : relie RulesEngine, ArenaRenderer, AudioManager, TacticalAI et le HUD
 import { ARENA } from './constants.js';
 import { Geometry } from './geometry.js';
 import { RulesEngine } from './rulesEngine.js';
 import { TacticalAI } from './ai.js';
 import { ArenaRenderer } from './renderer.js';
-import { SoundFX } from './sound.js';
 import { AudioManager } from './audioManager.js';
 import { OnlineMatch } from '../network/onlineMatch.js';
 
@@ -13,12 +12,12 @@ export class GameController {
     this.root = root;
     this.config = config;
     this.onExit = onExit;
-    this.sound = new SoundFX();
     this.aiTimer = null;
     this.rafId = null;
     this.turnTimerId = null;
     this.turnTimeLeft = 30;
     this.lastTurnKey = null;
+    this.maxGemsSeen = { p1: 2, p2: 2 };
 
     this.isOnline = Boolean(config.roomId);
     this.myRole = config.myRole || 'p1';
@@ -150,10 +149,7 @@ export class GameController {
               <span class="text-[9px] uppercase text-slate-200/80 font-semibold">Tour</span>
               <span class="text-sm font-black text-white leading-none" id="turn-counter">1</span>
               <span id="turn-timer" class="hidden text-[11px] font-black text-amber-300 leading-none mt-0.5">30s</span>
-              <div class="flex items-center gap-1.5 mt-0.5">
-                <button id="btn-quit-match" class="text-[9px] text-slate-200/80 underline">Quitter</button>
-                <button id="btn-toggle-audio" class="text-[10px] leading-none" title="Son">${AudioManager.muted ? '🔇' : '🔊'}</button>
-              </div>
+              <button id="btn-quit-match" class="text-[9px] text-slate-200/80 underline mt-0.5">Quitter</button>
             </div>
             <div class="flex-1 flex items-center gap-2 bg-slate-950/40 backdrop-blur-sm border border-red-500/40 rounded-xl px-2.5 py-1.5 min-w-0 text-right">
               <div class="min-w-0 flex-1">
@@ -234,10 +230,6 @@ export class GameController {
   bindEvents() {
     window.addEventListener('resize', () => this.renderer.resize());
     this.root.querySelector('#btn-quit-match')?.addEventListener('click', () => { this.destroy(); this.onExit(false); });
-    this.root.querySelector('#btn-toggle-audio')?.addEventListener('click', (e) => {
-      const muted = AudioManager.toggleMute();
-      e.currentTarget.textContent = muted ? '🔇' : '🔊';
-    });
     this.root.querySelector('#btn-end-home')?.addEventListener('click', () => { this.destroy(); this.onExit(this.state.winner === this.myRole); });
     this.root.querySelector('#btn-mode-walk')?.addEventListener('click', () => {
       this.state.moveMode = 'walk';
@@ -369,7 +361,6 @@ export class GameController {
       ? 'base'
       : (def.skills[this.ui.selectedAction]?.id || null);
 
-    // Lecture du son correspondant à l'attaque ou à la compétence choisie
     AudioManager.playSkill(chosenSkillId, me.classId);
 
     const events =
@@ -423,12 +414,10 @@ export class GameController {
       }
 
       if (ev.type === 'gem_stolen' || ev.type === 'gem_destroyed') {
-        if (def) { this.renderer.spawnLifeLossWave(def.x, def.y, '#ef4444'); this.renderer.spawnBurst(def.x, def.y, '#ef4444', 18, 220); }
-        this.sound.playLifeLoss(false);
-      } else if (ev.type === 'shield_broken') {
-        this.sound.playShieldBreak();
-      } else if (ev.type === 'elimination') {
-        this.sound.playLifeLoss(true);
+        if (def) {
+          this.renderer.spawnLifeLossWave(def.x, def.y, '#ef4444');
+          this.renderer.spawnBurst(def.x, def.y, '#ef4444', 18, 220);
+        }
       }
     }
 
@@ -495,7 +484,7 @@ export class GameController {
     const modal = this.root.querySelector('#end-modal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
-    if (iWon) this.sound.playVictory(); else this.sound.playDefeat();
+    AudioManager.play(iWon ? 'win' : 'defeat');
   }
 
   updateHUD() {
