@@ -217,6 +217,8 @@ export class GameController {
             </div>
             <div id="log-modal-list" class="flex flex-col gap-1.5 overflow-y-auto pr-1"></div>
           </div>
+        </div>
+
         <div id="end-fade" class="absolute inset-0 z-40 pointer-events-none bg-black/80 backdrop-blur-sm opacity-0 transition-opacity duration-1000"></div>
 
         <div id="end-modal" class="absolute inset-0 z-50 hidden items-center justify-center p-4">
