@@ -19,7 +19,7 @@ const store = PlayerStore.load();
 // Au tout premier lancement (ou sans héros débloqué), on affiche d'abord l'écran d'intro simple
 let currentScreen = (store.starterCageOpened && store.unlockedHeroes.length > 0) ? 'home' : 'intro';
 let activeGame = null;
-
+let navClickBound = false;
 function setScreen(screenName) {
   if (activeGame) {
     activeGame.destroy();
@@ -272,9 +272,19 @@ function render() {
 
   const content = document.getElementById('screen-content');
 
-  // Déclenche bouton.mp3 (max 3x / 5s) sur tous les boutons du menu
-  if (showNav) {
+  // Déclenche bouton.mp3 (max 3x / 5s) sur tous les boutons du menu et gère la navigation navbar
+  if (showNav && !navClickBound) {
+    navClickBound = true;
     appRoot.addEventListener('click', (e) => {
+      const navBtn = e.target.closest('[data-nav]');
+      if (navBtn) {
+        const targetScreen = navBtn.dataset.nav;
+        if (targetScreen && targetScreen !== currentScreen) {
+          AudioManager.playButton();
+          setScreen(targetScreen);
+          return;
+        }
+      }
       const btn = e.target.closest('button');
       if (btn && btn.id !== 'btn-menu-mute') {
         AudioManager.playButton();
