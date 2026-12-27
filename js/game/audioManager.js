@@ -16,6 +16,7 @@ const SOUND_PATHS = {
   bouton: 'assets/audio/bouton.mp3',
   win: 'assets/audio/win.mp3',
   defeat: 'assets/audio/defeat.mp3',
+  elim: 'assets/audio/elim.mp3',
 };
 
 const MUTE_KEY = 'ordaly_audio_muted';
