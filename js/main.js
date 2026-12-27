@@ -239,17 +239,26 @@ function render() {
     AudioManager.startTheme();
   }
   appRoot.innerHTML = `
-    <div id="screen-content" class="w-full flex-1 min-h-0 overflow-hidden"></div>
-    ${showNav ? `
-      <button
-        id="btn-menu-mute"
-        title="Couper / Activer le son"
-        class="fixed top-2 right-2 z-40 w-7 h-7 rounded-full bg-slate-950/60 border border-slate-700/60 text-xs flex items-center justify-center backdrop-blur-sm opacity-75 hover:opacity-100"
-      >
-        ${AudioManager.muted ? '🔇' : '🔊'}
-      </button>
-    ` : ''}
-    ${renderNavBar(showNav)}
+    <div id="menu-bg-wrapper" class="relative w-full h-full flex flex-col flex-1 min-h-0 overflow-hidden">
+      ${showNav ? `
+        <div
+          class="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none scale-105"
+          style="background-image: url('assets/images/ui/menu_bg.jpg');"
+        ></div>
+        <div class="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/60 to-slate-950/90 pointer-events-none"></div>
+      ` : ''}
+      <div id="screen-content" class="relative z-10 w-full flex-1 min-h-0 overflow-hidden"></div>
+      ${showNav ? `
+        <button
+          id="btn-menu-mute"
+          title="Couper / Activer le son"
+          class="fixed top-2 right-2 z-40 w-7 h-7 rounded-full bg-slate-950/60 border border-slate-700/60 text-xs flex items-center justify-center backdrop-blur-sm opacity-75 hover:opacity-100"
+        >
+          ${AudioManager.muted ? '🔇' : '🔊'}
+        </button>
+      ` : ''}
+      <div class="relative z-20">${renderNavBar(showNav)}</div>
+    </div>
   `;
 
   const muteBtn = document.getElementById('btn-menu-mute');
@@ -261,6 +270,16 @@ function render() {
   }
 
   const content = document.getElementById('screen-content');
+
+  // Déclenche bouton.mp3 (max 3x / 5s) sur tous les boutons du menu
+  if (showNav) {
+    appRoot.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (btn && btn.id !== 'btn-menu-mute') {
+        AudioManager.playButton();
+      }
+    }, { capture: true });
+  }
 
   appRoot.querySelectorAll('.nav-btn').forEach(btn => {
     btn.addEventListener('click', () => setScreen(btn.dataset.nav));
