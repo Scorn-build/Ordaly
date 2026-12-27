@@ -31,7 +31,7 @@ class AudioManagerClass {
       audio.preload = 'auto';
       if (key === 'main_theme') {
         audio.loop = true;
-        audio.volume = 0.35;
+        audio.volume = 0.15;
       } else {
         audio.volume = 0.75;
       }
