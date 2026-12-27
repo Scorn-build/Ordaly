@@ -76,7 +76,7 @@ function launchMatch() {
 
   renderLoadingScreen(content, matchConfig, () => {
     currentScreen = 'game';
-    AudioManager.startTheme();
+    AudioManager.stopTheme();
     appRoot.innerHTML = '';
     activeGame = new GameController(appRoot, matchConfig, (p1Won) => {
       // Récompense de fin de partie en entraînement
@@ -222,7 +222,7 @@ function launchOnlineMatch(matchConfig) {
 
   renderLoadingScreen(content, matchConfig, () => {
     currentScreen = 'game';
-    AudioManager.startTheme();
+    AudioManager.stopTheme();
     appRoot.innerHTML = '';
     activeGame = new GameController(appRoot, matchConfig, () => {
       // Pas de gain de pièces en mode Normal 1vs1 pour l'instant
@@ -235,10 +235,30 @@ function launchOnlineMatch(matchConfig) {
 
 function render() {
   const showNav = ['home', 'collection', 'shop', 'ranked'].includes(currentScreen);
+  if (showNav) {
+    AudioManager.startTheme();
+  }
   appRoot.innerHTML = `
     <div id="screen-content" class="w-full flex-1 min-h-0 overflow-hidden"></div>
+    ${showNav ? `
+      <button
+        id="btn-menu-mute"
+        title="Couper / Activer le son"
+        class="fixed top-2 right-2 z-40 w-7 h-7 rounded-full bg-slate-950/60 border border-slate-700/60 text-xs flex items-center justify-center backdrop-blur-sm opacity-75 hover:opacity-100"
+      >
+        ${AudioManager.muted ? '🔇' : '🔊'}
+      </button>
+    ` : ''}
     ${renderNavBar(showNav)}
   `;
+
+  const muteBtn = document.getElementById('btn-menu-mute');
+  if (muteBtn) {
+    muteBtn.addEventListener('click', () => {
+      const muted = AudioManager.toggleMute();
+      muteBtn.textContent = muted ? '🔇' : '🔊';
+    });
+  }
 
   const content = document.getElementById('screen-content');
 
