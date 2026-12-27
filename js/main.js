@@ -19,7 +19,28 @@ const store = PlayerStore.load();
 // Au tout premier lancement (ou sans héros débloqué), on affiche d'abord l'écran d'intro simple
 let currentScreen = (store.starterCageOpened && store.unlockedHeroes.length > 0) ? 'home' : 'intro';
 let activeGame = null;
-let navClickBound = false;
+
+function handleAppClick(e) {
+  if (currentScreen === 'game' || currentScreen === 'loading') return;
+
+  const navBtn = e.target.closest('[data-nav]');
+  if (navBtn) {
+    const targetScreen = navBtn.dataset.nav;
+    if (targetScreen && targetScreen !== currentScreen) {
+      AudioManager.playButton();
+      setScreen(targetScreen);
+      return;
+    }
+  }
+
+  const btn = e.target.closest('button');
+  if (btn && btn.id !== 'btn-menu-mute') {
+    AudioManager.playButton();
+  }
+}
+
+appRoot.addEventListener('click', handleAppClick, { capture: true });
+
 function setScreen(screenName) {
   if (activeGame) {
     activeGame.destroy();
@@ -271,26 +292,6 @@ function render() {
   }
 
   const content = document.getElementById('screen-content');
-
-  // Déclenche bouton.mp3 (max 3x / 5s) sur tous les boutons du menu et gère la navigation navbar
-  if (showNav && !navClickBound) {
-    navClickBound = true;
-    appRoot.addEventListener('click', (e) => {
-      const navBtn = e.target.closest('[data-nav]');
-      if (navBtn) {
-        const targetScreen = navBtn.dataset.nav;
-        if (targetScreen && targetScreen !== currentScreen) {
-          AudioManager.playButton();
-          setScreen(targetScreen);
-          return;
-        }
-      }
-      const btn = e.target.closest('button');
-      if (btn && btn.id !== 'btn-menu-mute') {
-        AudioManager.playButton();
-      }
-    }, { capture: true });
-  }
 
   if (currentScreen === 'intro') {
     AudioManager.startTheme();
