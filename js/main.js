@@ -10,6 +10,7 @@ import { renderLoadingScreen } from './screens/loadingScreen.js';
 import { renderRankedScreen } from './screens/rankedScreen.js';
 import { GameController } from './game/gameController.js';
 import { OnlineMatch } from './network/onlineMatch.js';
+import { AudioManager } from './game/audioManager.js';
 
 const appRoot = document.getElementById('app-shell');
 const store = PlayerStore.load();
@@ -75,6 +76,7 @@ function launchMatch() {
 
   renderLoadingScreen(content, matchConfig, () => {
     currentScreen = 'game';
+    AudioManager.startTheme();
     appRoot.innerHTML = '';
     activeGame = new GameController(appRoot, matchConfig, (p1Won) => {
       // Récompense de fin de partie en entraînement
@@ -220,6 +222,7 @@ function launchOnlineMatch(matchConfig) {
 
   renderLoadingScreen(content, matchConfig, () => {
     currentScreen = 'game';
+    AudioManager.startTheme();
     appRoot.innerHTML = '';
     activeGame = new GameController(appRoot, matchConfig, () => {
       // Pas de gain de pièces en mode Normal 1vs1 pour l'instant
