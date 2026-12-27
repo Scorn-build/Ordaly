@@ -121,6 +121,7 @@ export class GameController {
     RulesEngine.startNextTurn(this.state);
     this.syncOnlineState();
     this.updateHUD();
+    if (this.state.phase === 'ended') this.showEndScreen();
   }
 
   syncOnlineState() {
@@ -144,8 +145,14 @@ export class GameController {
           <div class="flex items-center justify-between gap-2 pointer-events-auto">
             <div class="flex-1 flex items-center gap-2 bg-slate-950/40 backdrop-blur-sm border border-amber-400/40 rounded-xl px-2.5 py-1.5 min-w-0">
               <div class="min-w-0 flex-1">
-                <div class="text-[11px] font-bold text-amber-100 truncate drop-shadow" id="p1-class-name"></div>
-                <div class="flex items-center justify-between mt-1"><div class="flex gap-1.5" id="p1-gems"></div><div class="flex gap-1" id="p1-pips"></div></div>
+                <div class="flex items-center justify-between gap-1">
+                  <div class="text-[11px] font-bold text-amber-100 truncate drop-shadow" id="p1-class-name"></div>
+                  <span id="p1-curse-badge" class="hidden shrink-0 px-1.5 py-0.5 rounded bg-purple-950/90 border border-fuchsia-400/70 text-[8px] font-black uppercase text-fuchsia-200 animate-pulse">☠️ Drain</span>
+                </div>
+                <div class="flex items-center justify-between mt-1">
+                  <div class="flex gap-1.5" id="p1-gems"></div>
+                  <div class="flex gap-1" id="p1-pips"></div>
+                </div>
               </div>
             </div>
             <div class="flex flex-col items-center shrink-0 min-w-[54px] drop-shadow">
@@ -156,8 +163,14 @@ export class GameController {
             </div>
             <div class="flex-1 flex items-center gap-2 bg-slate-950/40 backdrop-blur-sm border border-red-500/40 rounded-xl px-2.5 py-1.5 min-w-0 text-right">
               <div class="min-w-0 flex-1">
-                <div class="text-[11px] font-bold text-red-100 truncate drop-shadow" id="p2-class-name"></div>
-                <div class="flex flex-row-reverse items-center justify-between mt-1"><div class="flex gap-1.5" id="p2-gems"></div><div class="flex gap-1" id="p2-pips"></div></div>
+                <div class="flex flex-row-reverse items-center justify-between gap-1">
+                  <div class="text-[11px] font-bold text-red-100 truncate drop-shadow" id="p2-class-name"></div>
+                  <span id="p2-curse-badge" class="hidden shrink-0 px-1.5 py-0.5 rounded bg-purple-950/90 border border-fuchsia-400/70 text-[8px] font-black uppercase text-fuchsia-200 animate-pulse">☠️ Drain</span>
+                </div>
+                <div class="flex flex-row-reverse items-center justify-between mt-1">
+                  <div class="flex gap-1.5" id="p2-gems"></div>
+                  <div class="flex gap-1" id="p2-pips"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -292,6 +305,7 @@ export class GameController {
       RulesEngine.startNextTurn(this.state);
       this.syncOnlineState();
       this.updateHUD();
+      if (this.state.phase === 'ended') { this.showEndScreen(); return; }
       if (!this.isOnline && this.state.activePlayer === 'p2') this.runAITurn();
     });
 
@@ -484,6 +498,7 @@ export class GameController {
         if (act.type === 'pass') {
           RulesEngine.startNextTurn(this.state);
           this.updateHUD();
+          if (this.state.phase === 'ended') this.showEndScreen();
           return;
         }
         if (act.type === 'base') {
@@ -580,6 +595,17 @@ export class GameController {
     const s = this.state;
     const p1 = s.heroes.p1;
     const p2 = s.heroes.p2;
+
+    // Sécurité : si un héros tombe à 0 gemme (ex: Drain de vie), on termine la partie immédiatement
+    if (s.phase !== 'ended' && (p1.gems <= 0 || p2.gems <= 0)) {
+      s.phase = 'ended';
+      s.winner = p1.gems <= 0 ? 'p2' : 'p1';
+      s.winCause = 'Élimination';
+      this.syncOnlineState();
+      this.showEndScreen();
+      return;
+    }
+
     this.root.querySelector('#p1-class-name').textContent = RulesEngine.getHeroDef(p1).name;
     this.root.querySelector('#p2-class-name').textContent = RulesEngine.getHeroDef(p2).name;
     this.root.querySelector('#turn-counter').textContent = s.turn;
@@ -602,6 +628,12 @@ export class GameController {
     };
     renderPips(this.root.querySelector('#p1-pips'), p1, 'skill-pip-ready-p1');
     renderPips(this.root.querySelector('#p2-pips'), p2, 'skill-pip-ready-p2');
+
+    // Affiche le marqueur de malédiction au-dessus des ronds de compétences si le héros est sous Drain de vie
+    const p1Curse = this.root.querySelector('#p1-curse-badge');
+    const p2Curse = this.root.querySelector('#p2-curse-badge');
+    if (p1Curse) p1Curse.classList.toggle('hidden', !(p1.drained || p1.drainStage > 0));
+    if (p2Curse) p2Curse.classList.toggle('hidden', !(p2.drained || p2.drainStage > 0));
 
     const infoBtn = this.root.querySelector('#btn-skill-info');
     const infoBox = this.root.querySelector('#skill-info-box');
@@ -638,7 +670,7 @@ export class GameController {
         : 'hud-btn flex-1 py-2.5 rounded-xl border text-xs font-bold bg-slate-900 border-slate-700 text-slate-300';
     }
 
-    const renderGems = (el, h, cls, key) => {
+    const renderGems = (el, h, cls) => {
       if (!el) return;
       const isCursed = Boolean(h.drained || h.drainStage > 0);
       el.innerHTML = Array.from({ length: h.gems }, (_, i) => {
@@ -651,8 +683,8 @@ export class GameController {
         return `<div class="gem-sprite ${cls} ${shieldCls}" style="animation-delay:${i * 0.18}s"></div>`;
       }).join('');
     };
-    renderGems(this.root.querySelector('#p1-gems'), p1, 'gem-p1', 'p1');
-    renderGems(this.root.querySelector('#p2-gems'), p2, 'gem-p2', 'p2');
+    renderGems(this.root.querySelector('#p1-gems'), p1, 'gem-p1');
+    renderGems(this.root.querySelector('#p2-gems'), p2, 'gem-p2');
 
     const moveHud = this.root.querySelector('#hud-move-controls');
     const actionHud = this.root.querySelector('#hud-action-controls');
