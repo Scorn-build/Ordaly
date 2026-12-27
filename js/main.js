@@ -243,7 +243,7 @@ function render() {
       ${showNav ? `
         <div
           class="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none scale-105"
-          style="background-image: url('assets/images/ui/menu_bg.jpg');"
+          style="background-image: url('assets/images/ui/menu_bg.jpeg');"
         ></div>
         <div class="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/60 to-slate-950/90 pointer-events-none"></div>
       ` : ''}
