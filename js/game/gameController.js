@@ -428,7 +428,9 @@ export class GameController {
         else if (skillId === 'fureur') style = 'shatter_gem';
         else if (skillId === 'coup_de_tete') style = 'stun_stars';
 
-        this.renderer.spawnAttackFX(att.x, att.y, def.x, def.y, style, heroColor);
+        if (typeof this.renderer.spawnAttackFX === 'function') {
+          this.renderer.spawnAttackFX(att.x, att.y, def.x, def.y, style, heroColor);
+        }
       }
 
       if (ev.type === 'gem_stolen' || ev.type === 'gem_destroyed') {
@@ -451,7 +453,9 @@ export class GameController {
           coup_de_tete: 'stun_stars',
         };
         const color = forcedSkillId === 'rayon_noir' ? '#a855f7' : (RulesEngine.getHeroDef(att).color || '#facc15');
-        this.renderer.spawnAttackFX(att.x, att.y, def.x, def.y, styleMap[forcedSkillId], color);
+        if (typeof this.renderer.spawnAttackFX === 'function') {
+          this.renderer.spawnAttackFX(att.x, att.y, def.x, def.y, styleMap[forcedSkillId], color);
+        }
       }
     }
   }
@@ -502,7 +506,12 @@ export class GameController {
     // 1. Brise le jeton du perdant et joue elim.mp3
     if (loser) {
       const color = loserId === 'p1' ? '#facc15' : '#ef4444';
-      this.renderer.spawnTokenShatter(loser.x, loser.y, color, loserId);
+      if (typeof this.renderer.spawnTokenShatter === 'function') {
+        this.renderer.spawnTokenShatter(loser.x, loser.y, color, loserId);
+      } else {
+        this.renderer.spawnLifeLossWave(loser.x, loser.y, color);
+        this.renderer.spawnBurst(loser.x, loser.y, color, 28, 320);
+      }
     }
     AudioManager.play('elim');
 
