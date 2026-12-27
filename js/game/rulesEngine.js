@@ -174,14 +174,21 @@ export const RulesEngine = {
       return { type: 'shield_broken', attackerId, defenderId };
     }
     if (def.gems <= 0) {
+      def.drained = false;
+      def.drainStage = 0;
       state.winner = attackerId;
       state.winCause = 'Élimination';
       state.phase = 'ended';
       return { type: 'elimination', attackerId, defenderId };
     }
+    // Une gemme abîmée/drainée reste une gemme classique : elle peut être volée normalement
     def.gems -= 1;
     atk.gems += 1;
     if (def.shields > def.gems) def.shields = def.gems;
+    if (def.gems <= 0) {
+      def.drained = false;
+      def.drainStage = 0;
+    }
     this.checkWinConditions(state);
     return { type: 'gem_stolen', attackerId, defenderId };
   },
@@ -241,6 +248,11 @@ export const RulesEngine = {
       this.addLog(state, playerId, 'Compétence', detail);
     } else if (skill.id === 'concentration' || skill.id === 'renforcement') {
       if (hero.shields < hero.gems) hero.shields += 1;
+      // Une gemme abîmée/drainée reste une gemme classique : elle peut être renforcée et soignée
+      if (hero.drained && hero.drainStage > 0) {
+        hero.drained = false;
+        hero.drainStage = 0;
+      }
       events.push({ type: 'shield_add', playerId });
       const detail = `${skill.name} (+1 bouclier).`;
       state.lastLog = `${who} : ${detail}`;
@@ -254,10 +266,16 @@ export const RulesEngine = {
       } else if (opp.gems > 0) {
         opp.gems -= 1;
         if (opp.shields > opp.gems) opp.shields = opp.gems;
+        if (opp.gems <= 0) {
+          opp.drained = false;
+          opp.drainStage = 0;
+        }
         events.push({ type: 'gem_destroyed', attackerId: playerId, defenderId: oppId });
         state.lastLog = `${who} : Fureur détruit 1 gemme ennemie !`;
         this.addLog(state, playerId, 'Compétence', 'Fureur détruit 1 gemme');
       } else {
+        opp.drained = false;
+        opp.drainStage = 0;
         state.winner = playerId;
         state.winCause = 'Élimination';
         state.phase = 'ended';
@@ -318,6 +336,7 @@ export const RulesEngine = {
         const res = this.resolveSingleHit(state, opp, next);
         events.push(res);
         activeHero.drainStage = 0;
+        if (activeHero.gems <= 0) activeHero.drained = false;
         const msg =
           res.type === 'shield_broken'
             ? 'Drain de vie brise 1 bouclier !'
