@@ -12,9 +12,13 @@ import { renderRankedScreen } from './screens/rankedScreen.js';
 import { GameController } from './game/gameController.js';
 import { OnlineMatch } from './network/onlineMatch.js';
 import { AudioManager } from './game/audioManager.js';
+import { preloadAllGameImages } from './utils/imagePreloader.js';
 
 const appRoot = document.getElementById('app-shell');
 const store = PlayerStore.load();
+
+// Précharge toutes les images dès l'ouverture pour éviter les temps de chargement en jeu
+const imagesReadyPromise = preloadAllGameImages();
 
 // Au tout premier lancement (ou sans héros débloqué), on affiche d'abord l'écran d'intro simple
 let currentScreen = (store.starterCageOpened && store.unlockedHeroes.length > 0) ? 'home' : 'intro';
@@ -27,6 +31,8 @@ function handleAppClick(e) {
   if (navBtn) {
     const targetScreen = navBtn.dataset.nav;
     if (targetScreen && targetScreen !== currentScreen) {
+      e.preventDefault();
+      e.stopPropagation();
       AudioManager.playButton();
       setScreen(targetScreen);
       return;
@@ -95,8 +101,8 @@ function launchMatch() {
   currentScreen = 'loading';
   appRoot.innerHTML = `<div id="screen-content" class="w-full h-full flex-1 min-h-0"></div>`;
   const content = document.getElementById('screen-content');
-
-  renderLoadingScreen(content, matchConfig, () => {
+  renderLoadingScreen(content, matchConfig, async () => {
+    await imagesReadyPromise;
     currentScreen = 'game';
     AudioManager.stopTheme();
     appRoot.innerHTML = '';
@@ -241,8 +247,8 @@ function launchOnlineMatch(matchConfig) {
   currentScreen = 'loading';
   appRoot.innerHTML = `<div id="screen-content" class="w-full h-full flex-1 min-h-0"></div>`;
   const content = document.getElementById('screen-content');
-
-  renderLoadingScreen(content, matchConfig, () => {
+  renderLoadingScreen(content, matchConfig, async () => {
+    await imagesReadyPromise;
     currentScreen = 'game';
     AudioManager.stopTheme();
     appRoot.innerHTML = '';
