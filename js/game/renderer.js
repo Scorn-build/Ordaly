@@ -635,7 +635,7 @@ export class ArenaRenderer {
           ctx.stroke();
         }
       } else if (a.style === 'drain_skulls') {
-        // DRAIN DE VIE : cible à GAUCHE (toX, toY) -> lanceur à DROITE (fromX, fromY)
+        // DRAIN DE VIE : le rond du sprite est centré sur la cible (toX, toY), et l'effet va vers le lanceur (fromX, fromY)
         const alpha = p < 0.75 ? 1 : (1 - p) / 0.25;
         const img = this.fxImages.drain_de_vie;
         const dx = a.fromX - a.toX;
@@ -649,7 +649,10 @@ export class ArenaRenderer {
           ctx.globalCompositeOperation = 'screen';
           ctx.globalAlpha = alpha;
           const drawH = 185 * (0.9 + Math.sin(p * Math.PI) * 0.25);
-          ctx.drawImage(img, -20, -drawH / 2, dist + 40, drawH);
+          // Décalage vers la gauche (-drawH * 0.42) pour centrer le rond sur la cible (0, 0)
+          const targetOffset = drawH * 0.42;
+          const drawW = dist + targetOffset + 24;
+          ctx.drawImage(img, -targetOffset, -drawH / 2, drawW, drawH);
         } else {
           ctx.strokeStyle = '#34d399';
           ctx.globalAlpha = alpha;
