@@ -795,5 +795,5 @@ export class GameController {
     }
     this.renderer.render(this.state, this.ui, dt);
     this.rafId = requestAnimationFrame(this.loop.bind(this));
-  }
+  } 
 }
