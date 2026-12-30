@@ -630,14 +630,7 @@ export class GameController {
     const p1 = s.heroes.p1;
     const p2 = s.heroes.p2;
 
-    // Sécurité : si un héros tombe à 0 gemme (ex: Drain de vie), on termine la partie immédiatement
-    if (p1.gems <= 0 || p2.gems <= 0) {
-      if (s.phase !== 'ended') {
-        s.phase = 'ended';
-        s.winner = p1.gems <= 0 ? 'p2' : 'p1';
-        s.winCause = 'Élimination';
-        this.syncOnlineState();
-      }
+    if (s.phase === 'ended') {
       this.showEndScreen();
       return;
     }
@@ -797,18 +790,8 @@ export class GameController {
   loop(now) {
     const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
-    if (this.state && !this.endSequenceStarted) {
-      const p1 = this.state.heroes?.p1;
-      const p2 = this.state.heroes?.p2;
-      if (this.state.phase === 'ended' || (p1 && p1.gems <= 0) || (p2 && p2.gems <= 0)) {
-        if (this.state.phase !== 'ended') {
-          this.state.phase = 'ended';
-          this.state.winner = p1.gems <= 0 ? 'p2' : 'p1';
-          this.state.winCause = 'Élimination';
-          this.syncOnlineState();
-        }
-        this.showEndScreen();
-      }
+    if (this.state && !this.endSequenceStarted && this.state.phase === 'ended') {
+      this.showEndScreen();
     }
     this.renderer.render(this.state, this.ui, dt);
     this.rafId = requestAnimationFrame(this.loop.bind(this));
