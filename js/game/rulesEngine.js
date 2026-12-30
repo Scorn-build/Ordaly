@@ -97,7 +97,7 @@ export const RulesEngine = {
   canUseBaseAttack(state, playerId) {
     const hero = state.heroes[playerId];
     const opp = state.heroes[this.getOpponentId(playerId)];
-    if (state.baseAttackUsedThisTurn || state.ranThisTurn) return false;
+    if (state.baseAttackUsedThisTurn) return false;
     const def = this.getHeroDef(hero);
     const d = Geometry.edgeDist(hero.x, hero.y, hero.r, opp.x, opp.y, opp.r);
     return d <= def.baseAttack.range + ARENA.RANGE_EPS;
@@ -109,7 +109,7 @@ export const RulesEngine = {
     const skill = this.getHeroDef(hero).skills[skillIndex];
     if (!skill || state.skillUsedThisTurn || !hero.skillsReady[skillIndex]) return false;
     if (skill.oncePerGame && hero.skillsSpentForever?.[skillIndex]) return false;
-    if (state.ranThisTurn && skill.offensive) return false;
+    if (state.ranThisTurn) return false;
 
     if (skill.id === 'concentration' || skill.id === 'renforcement') {
       return hero.gems > hero.shields;
