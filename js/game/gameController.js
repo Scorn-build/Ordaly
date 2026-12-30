@@ -278,7 +278,14 @@ export class GameController {
       this.destroy();
       this.onExit(won);
     });
+    this.root.querySelector('#btn-mode-walk')?.addEventListener('click', () => {
+      if (!this.isMyTurn() || this.state.phase !== 'move') return;
+      this.state.moveMode = 'walk';
+      this.ui.previewMovePos = null;
+      this.updateHUD();
+    });
     this.root.querySelector('#btn-mode-run')?.addEventListener('click', () => {
+      if (!this.isMyTurn() || this.state.phase !== 'move') return;
       this.state.moveMode = 'run';
       this.ui.previewMovePos = null;
       this.updateHUD();
